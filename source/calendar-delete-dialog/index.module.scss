@@ -1,0 +1,14 @@
+@use "style/calendar" as *;
+
+:where(.body) {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+:where(.warning) {
+  margin: 0;
+  text-align: start;
+}
+:where(.buttons) {
+  justify-content: flex-end;
+}

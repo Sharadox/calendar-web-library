@@ -159,9 +159,12 @@ logic and its folder client. Every word is in `calendar-words` (American English
 weekStart)`.
 - **`calendar-words`** `CALENDAR_WORDS`, `say(text, locale)`, `intlLocale(locale)` (`en-US`, `pt-PT`); types
   `CalendarLocale`, `CalendarText`.
-- **`field-protection`** types `FieldProtection` (`"end-to-end-encrypted" | "not-encrypted"`) and
-  `RenderProtection` `(protection, reason?) => ReactNode`: how a form draws each field's protection. Pass
-  interface-web-library's `EncryptionBadge`; nothing is drawn without it.
+- **Encryption badges**: every field that holds the person's data carries interface-web-library's
+  `EncryptionBadge` (compact, beside the field): `end-to-end` for an event's title, place, notes and guests and for a
+  calendar's name, color and description; `none` with its reason for an event's times, time zone, repeat rule,
+  reminders and calendar. Their words are interface-web-library's `ENCRYPTION_BADGE_WORDS` in the reader's language,
+  or the caller's (`encryptionWords`). (Until interface-web-library 0.7.0 is released, this library pins its development build
+  `0.7.0-development.131` and icon-web-library `0.10.0-development.99`.)
 
 #### Views
 
@@ -191,10 +194,10 @@ className? })`: the coming days (30) with something on them, grouped by day, eac
 #### The event editor
 
 - **`event-editor`** `EventEditor({ open, locale, event, existing, recurring?, calendars, timeZones?, today?,
-weekStart?, onSave, onDelete?, onClose, renderProtection? })`: a dialog with Title, Place, Notes and Guests (marked
-  `end-to-end-encrypted`), All Day, Starts, Ends, Time Zone, Repeat and Reminders (marked `not-encrypted`, with
-  "Event times stay readable so we can send your reminders."), and Calendar (`not-encrypted`: "The server knows which
-  calendar an event is in, never the calendar's name."). `event` is an `EventDraft` `{ title, place, notes, guests:
+weekStart?, onSave, onDelete?, onClose, encryptionWords? })`: a dialog with Title, Place, Notes and Guests (badge
+  `end-to-end`), All Day, Starts, Ends, Time Zone, Repeat and Reminders (badge `none`, with "Event times stay readable
+  so we can send your reminders."), and Calendar (`none`: "The server knows which calendar an event is in, never the
+  calendar's name."). `event` is an `EventDraft` `{ title, place, notes, guests:
 { name, email }[], allDay, start, end, timeZone, rule, reminders, folderId }` (the `EventContent` and
   `EventSchedule` shapes, plus the calendar); the editor gives one back to `onSave(draft, scope)`, which answers true
   once saved (false keeps the editor open as typed). Errors show as soon as a value is wrong (an end before the
@@ -211,3 +214,40 @@ weekStart?, onSave, onDelete?, onClose, renderProtection? })`: a dialog with Tit
 - **`time-zone-select`** `TimeZoneSelect({ locale, label, value, onChange, timeZones?, at?, disabled?, className?
 })`: the interface's own select of time zones with their offsets, under a search field narrowing them as a name is
   typed; the chosen zone always stays offered.
+
+#### Calendars, sharing, import and the locked state
+
+- **`calendar-list`** `CalendarList({ locale, calendars, onVisibleChange, onAdd, onRename, onColor, onShare,
+onExport, onDelete, onAccept?, className? })`: the side panel, a card "Calendars" with Add Calendar; each
+  `CalendarListItem` `{ id, name, color, visible, shared?, pending?, canShare?, canDelete? }` with a box drawn like
+  the interface's checkboxes, filled in its color, that shows or hides its events at once (`onVisibleChange(id,
+visible)` answering false flips it back, with a notification), its state (Shared, Invitation Pending) and a menu of
+  what this account may do: Rename, Color, Share (with `canShare`), Export, Delete (with `canDelete`), Accept
+  Invitation (pending, with `onAccept`).
+- **`calendar-form-dialog`** `CalendarFormDialog({ open, locale, mode, value?, onSave, onClose, encryptionWords? })`:
+  Add Calendar or Edit Calendar: Name (required, said at once), Color (swatches read aloud by name, `CALENDAR_COLORS`;
+  a color an import brought is kept as "Its Own Color") and Description, each with its `end-to-end` badge;
+  `onSave(details)` answers true once saved. Type `CalendarDetails` `{ name, color, description }`.
+- **`calendar-color`** `CALENDAR_COLORS` (blue, green, red, orange, purple, teal, pink, gray: each 4.5 to 1 with white
+  words) and `colorName(value, locale)`.
+- **`calendar-delete-dialog`** `CalendarDeleteDialog({ open, locale, name, onDelete, onClose })`: asks first, saying
+  every event goes with the calendar for everyone it is shared with.
+- **`calendar-share-dialog`** `CalendarShareDialog({ open, locale, calendarName, members, canShare, onFind, onShare,
+onMemberSet, onMemberRemove, onClose })`: Find an Account by Identifier (never by email): `onFind(identifier)`
+  gives a `ShareAccount` `{ identifier, name?, fingerprint }` or null ("No account has that Identifier."); its
+  fingerprint to compare, the permissions (Read always on; Write, Delete, Share), the warning "They'll be able to
+  read everything in this calendar." and Share (`onShare(account, permissions)`). Then Members: each `CalendarMember`
+  `{ id, identifier, name?, fingerprint, owner, pending, you?, permissions }` with its fingerprint, Owner, You and
+  Invitation Pending, its permissions changed at once (`onMemberSet`, back if refused) and Remove, which first
+  explains the key's rotation, then takes the member away at once (`onMemberRemove`, back if refused). Without
+  `canShare`, only the members show, read-only.
+- **`fingerprint-text`** `FingerprintText({ locale, fingerprint, label, className? })`: a fingerprint's 8 groups of
+  4, laid out to compare, with a copy button.
+- **`calendar-import-dialog`** `CalendarImportDialog({ open, locale, calendars, defaultCalendarId?, onImport, onClose
+})`: choose an .ics file (checked at once), pick the calendar, Import (`onImport(file, calendarId)` answering an
+  `ImportSummary` `{ imported, skipped: { reason, line }[] }`, ics-parse's, or null), then the summary: imported, and
+  each skipped event's line and reason (`duplicate`, `missing-start`, `unsupported-rule`, `unknown-time-zone` and
+  `invalid` are translated; any other reason shows as it is).
+- **`calendar-locked`** `CalendarLocked({ locale, onPasskeyUnlock?, onRecoveryPhraseUse, pending?, className? })`:
+  "Your Data Is Locked", why, and the two ways to open it (Unlock With a Passkey, Use Your Recovery Phrase), passed
+  in: the unlock itself is the encryption library's.

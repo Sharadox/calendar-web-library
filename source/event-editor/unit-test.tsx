@@ -95,32 +95,44 @@ test("creates an event from its first values, with what was typed", async () => 
   expect(screen.getByText("Saved.")).toBeTruthy();
 });
 
-test("marks every field with its protection: encrypted content, readable times with their reason", () => {
-  const renderProtection = vi.fn((protection: string, reason?: string) => (
-    <span data-testid="protection">{`${protection}${reason ? `: ${reason}` : ""}`}</span>
-  ));
-  editor({ renderProtection });
-  const marks = within(dialog())
-    .getAllByTestId("protection")
-    .map((mark) => mark.textContent);
-  const reason = "not-encrypted: Event times stay readable so we can send your reminders.";
-  expect(marks).toEqual([
-    "end-to-end-encrypted",
-    "end-to-end-encrypted",
-    "end-to-end-encrypted",
-    "end-to-end-encrypted",
-    reason,
-    reason,
-    reason,
-    reason,
-    reason,
-    reason,
-    "not-encrypted: The server knows which calendar an event is in, never the calendar's name.",
+test("marks every field with its encryption badge: encrypted content, readable times with their reason", () => {
+  editor();
+  const badges = [...dialog().querySelectorAll("[data-encryption]")];
+  expect(badges.map((badge) => badge.getAttribute("data-encryption"))).toEqual([
+    "end-to-end",
+    "end-to-end",
+    "end-to-end",
+    "end-to-end",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
   ]);
-  // Each mark sits in its field's box: Title's first.
-  expect(within(dialog()).getAllByTestId("protection")[0]!.closest("[data-field]")!.getAttribute("data-field")).toBe(
-    "title",
+  // Each badge sits in its field's box: Title's first, named by its words, its reason in its tip.
+  expect(badges[0]!.closest("[data-field]")!.getAttribute("data-field")).toBe("title");
+  expect(within(badges[0] as HTMLElement).getByRole("button", { name: "End-to-End Encrypted" })).toBeTruthy();
+  expect(within(badges[4] as HTMLElement).getByRole("button", { name: "Not Encrypted" })).toBeTruthy();
+  expect(badges[4]!.textContent).toContain("Event times stay readable so we can send your reminders.");
+  expect(badges[10]!.textContent).toContain(
+    "The server knows which calendar an event is in, never the calendar's name.",
   );
+});
+
+test("the badges take the caller's words", () => {
+  editor({
+    encryptionWords: {
+      endToEnd: "Sealed",
+      endToEndTip: "Only you.",
+      server: "Server",
+      serverTip: "On the server.",
+      none: "Open",
+    },
+  });
+  expect(within(dialog()).getAllByRole("button", { name: "Sealed" })).toHaveLength(4);
+  expect(within(dialog()).getAllByRole("button", { name: "Open" })).toHaveLength(7);
 });
 
 test("an end before the start is refused as soon as it is chosen, and nothing is saved", async () => {
