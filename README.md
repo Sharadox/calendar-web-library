@@ -135,6 +135,89 @@ const { events, skipped } = parseIcs(text, { timeZone: "Europe/Lisbon" });
 - `parseIcsDuration(text): number | null` (signed seconds), `formatIcsDuration(seconds)`.
 - `resolveTimeZone(tzid): string | null`; `WINDOWS_TIME_ZONES`.
 
+### The calendar client
+
+#### `calendar-client`
+
+- `createCalendarClient({ folderClient, productId, timeZone?, pageSize? }): CalendarClient`, built on
+  [`@sharadox/end-to-end-encryption-web-library/folder-client`](https://github.com/Sharadox/end-to-end-encryption-web-library)
+  (so it runs the same in a browser, in Node, for agents and later on mobile). Content is encrypted by the folder
+  client; the schedule goes beside it as `readable` and is checked again when read back (it isn't signed). Methods:
+  - `calendarList(): Calendar[]` (folders whose metadata is a calendar's), `calendarCreate(metadata): id`,
+    `calendarRename(folderId, metadata)`, `calendarDelete(folderId)`;
+  - `eventList({ from, to, folderIds? }): CalendarEventItem[]` (events touching the range, from every accepted
+    calendar unless told, trash left out; expand them with `listOccurrences`), `eventRead(eventId)`,
+    `eventCreate(folderId, content, schedule): id`, `eventWrite(eventId, content, schedule)`,
+    `eventMove(eventId, folderId)`, `eventDelete(eventId)`, `eventRestore(eventId)`;
+  - `icsImport(folderId, text): { created, duplicates, skipped }` (events whose UID is already in the folder are
+    counted, not imported again), `icsExport(folderId): string` (PRODID `productId`, the calendar's name).
+- `type CalendarEventItem = { id; folderId; content: EventContent; schedule: EventSchedule; deleted }`.
+
+```ts
+const calendar = createCalendarClient({ folderClient, productId: "-//Example//Calendar//EN" });
+const work = await calendar.calendarCreate({ name: "Work", color: "#3366ff", description: "" });
+await calendar.eventCreate(work, content, schedule);
+const occurrences = listOccurrences(
+  (await calendar.eventList({ from, to })).map((event) => ({
+    eventId: event.id,
+    folderId: event.folderId,
+    title: event.content.title,
+    color,
+    schedule: event.schedule,
+  })),
+  { from, to, timeZone },
+);
+```
+
+### Server pieces (any schema)
+
+They sit beside [`@sharadox/encrypted-folder-web-library`](https://github.com/Sharadox/encrypted-folder-web-library)'s
+tables, in the product's schema (`calendar`). Every row references `item (id) on delete cascade`, has a UUIDv7 id
+and the audit columns (the actor is the `<schema>.actor` setting, as the folder library sets it).
+
+| Table                        | Columns                                                                               |
+| ---------------------------- | ------------------------------------------------------------------------------------- |
+| `event_time`                 | `item_id` (unique), `starts_at`, `ends_at`, `time_zone` (all-day: dates at 00:00 UTC) |
+| `event_all_day`              | `item_id` (unique): presence                                                          |
+| `event_recurrence`           | `item_id` (unique), `rule`                                                            |
+| `event_recurrence_end`       | `item_id` (unique), `ends_at`: the last occurrence's end; absent: forever             |
+| `event_recurrence_exclusion` | `item_id`, `excluded_at` (unique pair)                                                |
+| `event_reminder`             | `item_id`, `offset_seconds` (unique pair)                                             |
+| `event_reminder_sent`        | `event_reminder_id`, `occurrence_starts_at` (unique pair)                             |
+
+#### `event-migration`, `event-migrate`
+
+- `createEventMigrations({ schema, actorTable? }): Migration[]`, `EVENT_MIGRATION_TABLE` (`event_migration`),
+  `EVENT_TABLES`.
+- `migrateEvent(database, { schema, actorTable? }): string[]`: run after the folder library's `migrateFolder`.
+
+#### `calendar-readable`
+
+- `calendarReadable: FolderReadableHook`: give it as `FolderContext.readable`. `check` is `isEventSchedule`; `write`
+  replaces the item's schedule rows inside the item's transaction (reminders that stay keep their sent records);
+  `read` gives the schedules back for item reads.
+
+#### `event-schedule-store`
+
+- `writeEventSchedule(database, itemId, schedule)`, `readEventSchedules(database, itemIds): Map<itemId, EventSchedule>`.
+- `readEventRange(database, { folderIds, from, to }): { itemId, folderId, schedule }[]`: the events that may touch
+  the range (a superset, for `listOccurrences`), trash left out. The site checks membership of the folders first.
+
+#### `reminder-due`, `reminder-sent`
+
+- `listDueReminders(database, { from, to, limit? }): DueReminder[]`: each reminder due in [`from`, `to`) not yet
+  marked sent: `{ eventReminderId, itemId, folderId, occurrenceStartsAt, remindAt, offsetSeconds, timeZone, allDay, accountIds }`
+  (the folder's accepted member accounts), so a site can send "You have an event at 14:00" without the title. No
+  email is sent here: that's the site's job.
+- `markReminderSent(database, { eventReminderId, occurrenceStartsAt }): boolean`: true when this call marked it;
+  mark first and send only on true.
+
+#### `event-database`, `test-event-database`
+
+- `EventDatabase`: the tables above (and the folder tables read) for Kysely.
+- `createTestEventDatabase({ schema? })`: PGlite with the folder and event tables, and helpers (`createFolder`,
+  `addMember`, `addAccessMember`, `createItem`, `trashItem`, `setActor`) for tests. Needs `@electric-sql/pglite`.
+
 ### Interface pieces
 
 The interface pieces are React 19 client components built on `@sharadox/interface-web-library` (buttons, dialogs,

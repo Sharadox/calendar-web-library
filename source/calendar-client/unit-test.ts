@@ -1,0 +1,209 @@
+import { expect, test } from "vitest";
+import { createFolderClient } from "@sharadox/end-to-end-encryption-web-library/folder-client";
+import { createTestFolderServer } from "@sharadox/end-to-end-encryption-web-library/test-folder-server";
+import { createCalendarClient } from "@sharadox/calendar-web-library/calendar-client";
+import { formatIcs } from "@sharadox/calendar-web-library/ics-format";
+import type { EventContent } from "@sharadox/calendar-web-library/event-content/type";
+import type { EventSchedule } from "@sharadox/calendar-web-library/event-schedule/type";
+
+const setUp = async (pageSize?: number) => {
+  const server = createTestFolderServer();
+  const owner = await server.addAccount("owner");
+  const folderClient = createFolderClient({
+    address: "https://calendar.example",
+    token: owner.token,
+    fetch: server.fetch,
+    identity: owner.identity,
+  });
+  const calendar = createCalendarClient({
+    folderClient,
+    productId: "-//Example//Calendar//EN",
+    timeZone: "Europe/Lisbon",
+    pageSize,
+  });
+  return { server, folderClient, calendar };
+};
+
+const content = (title: string, uid = ""): EventContent => ({
+  version: 1,
+  title,
+  notes: "",
+  place: "",
+  guests: [],
+  uid,
+});
+const schedule = (start: string, extra: Partial<EventSchedule> = {}): EventSchedule => ({
+  start,
+  end: new Date(Date.parse(start) + 3_600_000).toISOString().replace(".000Z", "Z"),
+  timeZone: "Europe/Lisbon",
+  allDay: false,
+  rule: null,
+  exclusions: [],
+  reminders: [],
+  ...extra,
+});
+
+test("creates, lists, renames and deletes calendars, their metadata end-to-end encrypted", async () => {
+  const { server, folderClient, calendar } = await setUp();
+  const work = await calendar.calendarCreate({ name: "Work", color: "#3366ff", description: "" });
+  expect(JSON.stringify(server.stored())).not.toContain("Work");
+  expect(await calendar.calendarList()).toEqual([
+    expect.objectContaining({ id: work, metadata: { name: "Work", color: "#3366ff", description: "" }, owner: true }),
+  ]);
+  await calendar.calendarRename(work, { name: "Job", color: "#ff0000", description: "Paid" });
+  expect((await calendar.calendarList())[0]!.metadata).toEqual({ name: "Job", color: "#ff0000", description: "Paid" });
+  await calendar.calendarDelete(work);
+  expect(await calendar.calendarList()).toEqual([]);
+  await folderClient.folderCreate({ metadata: { name: "Not a calendar" } });
+  expect(await calendar.calendarList()).toEqual([]);
+});
+
+test("refuses calendar metadata, event content or a schedule of the wrong shape before sending anything", async () => {
+  const { calendar } = await setUp();
+  await expect(calendar.calendarCreate({ name: "", color: "#000", description: "" })).rejects.toThrow();
+  const folderId = await calendar.calendarCreate({ name: "Work", color: "#000", description: "" });
+  await expect(
+    calendar.eventCreate(folderId, { ...content("x"), title: undefined } as never, schedule("2027-01-04T10:00:00Z")),
+  ).rejects.toThrow();
+  await expect(
+    calendar.eventCreate(folderId, content("x"), schedule("2027-01-04T10:00:00Z", { rule: "FREQ=HOURLY" })),
+  ).rejects.toThrow();
+});
+
+test("keeps an event's content encrypted and its schedule readable, and reads, writes, moves, deletes and restores it", async () => {
+  const { server, calendar } = await setUp();
+  const work = await calendar.calendarCreate({ name: "Work", color: "#3366ff", description: "" });
+  const home = await calendar.calendarCreate({ name: "Home", color: "#00aa00", description: "" });
+  const dentist = schedule("2027-01-04T10:00:00Z", { reminders: [600] });
+  const eventId = await calendar.eventCreate(work, content("Dentist"), dentist);
+  expect(JSON.stringify(server.stored())).not.toContain("Dentist");
+  expect(server.storedReadable(eventId)).toEqual(dentist);
+  expect(await calendar.eventRead(eventId)).toEqual({
+    id: eventId,
+    folderId: work,
+    content: content("Dentist"),
+    schedule: dentist,
+    deleted: false,
+  });
+  const moved = schedule("2027-01-05T10:00:00Z");
+  await calendar.eventWrite(eventId, content("Dentist (moved)"), moved);
+  expect(await calendar.eventRead(eventId)).toMatchObject({ content: { title: "Dentist (moved)" }, schedule: moved });
+  await calendar.eventMove(eventId, home);
+  expect((await calendar.eventRead(eventId)).folderId).toBe(home);
+  await calendar.eventDelete(eventId);
+  expect((await calendar.eventRead(eventId)).deleted).toBe(true);
+  await calendar.eventRestore(eventId);
+  expect((await calendar.eventRead(eventId)).deleted).toBe(false);
+});
+
+test("lists the events touching a range, from every calendar or the ones asked, without deleted ones or other items", async () => {
+  const { folderClient, calendar } = await setUp();
+  const work = await calendar.calendarCreate({ name: "Work", color: "#3366ff", description: "" });
+  const home = await calendar.calendarCreate({ name: "Home", color: "#00aa00", description: "" });
+  const standup = await calendar.eventCreate(
+    work,
+    content("Standup"),
+    schedule("2027-01-04T09:00:00Z", { rule: "FREQ=DAILY" }),
+  );
+  const old = await calendar.eventCreate(work, content("Old"), schedule("2026-01-04T09:00:00Z"));
+  const holiday = await calendar.eventCreate(home, content("Holiday"), {
+    ...schedule("2027-03-01T00:00:00Z"),
+    start: "2027-03-01",
+    end: "2027-03-02",
+    allDay: true,
+  });
+  const trashed = await calendar.eventCreate(home, content("Trashed"), schedule("2027-03-01T09:00:00Z"));
+  await calendar.eventDelete(trashed);
+  await folderClient.itemCreate({ folderId: home, content: { note: "not an event" } });
+  await folderClient.itemCreate({ folderId: home, content: content("No schedule") });
+  const range = { from: "2027-03-01T00:00:00Z", to: "2027-03-02T00:00:00Z" };
+  const ids = async (input: Parameters<typeof calendar.eventList>[0]) =>
+    (await calendar.eventList(input)).map(({ id }) => id).sort();
+  expect(await ids(range)).toEqual([standup, holiday].sort());
+  expect(await ids({ ...range, folderIds: [work] })).toEqual([standup]);
+  expect(await ids({ from: "2026-01-01T00:00:00Z", to: "2026-02-01T00:00:00Z" })).toEqual([old]);
+});
+
+test("reads every page of a large calendar", async () => {
+  const { calendar } = await setUp(2);
+  const work = await calendar.calendarCreate({ name: "Work", color: "#3366ff", description: "" });
+  for (let day = 1; day <= 3; day += 1)
+    await calendar.eventCreate(work, content(`Day ${day}`), schedule(`2027-01-0${day}T09:00:00Z`));
+  const listed = await calendar.eventList({ from: "2027-01-01T00:00:00Z", to: "2027-01-31T00:00:00Z" });
+  expect(listed.map(({ content: { title } }) => title).sort()).toEqual(["Day 1", "Day 2", "Day 3"]);
+});
+
+test("imports an ICS file once: events already there by UID aren't imported again", async () => {
+  const { calendar } = await setUp();
+  const work = await calendar.calendarCreate({ name: "Work", color: "#3366ff", description: "" });
+  const text = formatIcs(
+    [
+      { content: content("Dentist", "dentist@example.com"), schedule: schedule("2027-01-04T10:00:00Z") },
+      { content: content("Lunch", "lunch@example.com"), schedule: schedule("2027-01-05T12:00:00Z") },
+      { content: content("Given a UID on export"), schedule: schedule("2027-01-06T12:00:00Z") },
+    ],
+    { productId: "-//Other//EN" },
+  );
+  const withExtra = text.replace(
+    "END:VCALENDAR",
+    "BEGIN:VEVENT\r\nUID:broken\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nDTSTART:20270107T120000Z\r\nSUMMARY:No UID\r\nEND:VEVENT\r\nEND:VCALENDAR",
+  );
+  const first = await calendar.icsImport(work, withExtra);
+  expect(first.created).toHaveLength(4);
+  expect(first.duplicates).toBe(0);
+  expect(first.skipped).toEqual([{ reason: "the event has no DTSTART", line: expect.any(Number) }]);
+  const again = await calendar.icsImport(work, withExtra);
+  expect(again.created).toHaveLength(1);
+  expect(again.duplicates).toBe(3);
+  expect((await calendar.eventRead(again.created[0]!)).content.title).toBe("No UID");
+});
+
+test("exports a calendar's events as ICS, deleted ones left out", async () => {
+  const { calendar } = await setUp();
+  const work = await calendar.calendarCreate({ name: "Work", color: "#3366ff", description: "" });
+  const eventId = await calendar.eventCreate(work, content("Dentist"), schedule("2027-01-04T10:00:00Z"));
+  const trashed = await calendar.eventCreate(work, content("Trashed"), schedule("2027-01-05T10:00:00Z"));
+  await calendar.eventDelete(trashed);
+  const text = await calendar.icsExport(work);
+  expect(text).toContain("PRODID:-//Example//Calendar//EN\r\n");
+  expect(text).toContain("X-WR-CALNAME:Work\r\n");
+  expect(text).toContain(`UID:${eventId}\r\n`);
+  expect(text).toContain("SUMMARY:Dentist\r\n");
+  expect(text).not.toContain("Trashed");
+});
+
+test("refuses to read an item that isn't an event as one", async () => {
+  const { folderClient, calendar } = await setUp();
+  const work = await calendar.calendarCreate({ name: "Work", color: "#3366ff", description: "" });
+  const itemId = await folderClient.itemCreate({ folderId: work, content: { note: "not an event" } });
+  await expect(calendar.eventRead(itemId)).rejects.toThrow(`item ${itemId} isn't an event`);
+});
+
+test("leaves out calendars shared with it but not accepted yet", async () => {
+  const server = createTestFolderServer();
+  const owner = await server.addAccount("owner");
+  const friend = await server.addAccount("friend");
+  const client = (user: typeof owner) =>
+    createCalendarClient({
+      folderClient: createFolderClient({
+        address: "https://calendar.example",
+        token: user.token,
+        fetch: server.fetch,
+        identity: user.identity,
+      }),
+      productId: "x",
+    });
+  const shared = await client(owner).calendarCreate({ name: "Family", color: "#000", description: "" });
+  const ownerFolders = createFolderClient({
+    address: "https://calendar.example",
+    token: owner.token,
+    fetch: server.fetch,
+    identity: owner.identity,
+  });
+  await ownerFolders.memberAdd({
+    folderId: shared,
+    identifier: "friend",
+    permission: { write: false, delete: false, share: false },
+  });
+  expect(await client(friend).eventList({ from: "2027-01-01T00:00:00Z", to: "2027-02-01T00:00:00Z" })).toEqual([]);
+});
