@@ -18,11 +18,11 @@ importers:
         specifier: 0.1.2-development.11
         version: 0.1.2-development.11
       '@sharadox/icon-web-library':
-        specifier: ^0.9.1
-        version: 0.9.1(react@19.3.1)
+        specifier: 0.10.0-development.99
+        version: 0.10.0-development.99(react@19.3.1)
       '@sharadox/interface-web-library':
-        specifier: ^0.6.5
-        version: 0.6.5(kysely@0.28.21)(next@16.5.3(@babel/core@7.29.13)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.108.2))(react@19.3.1)
+        specifier: 0.7.0-development.131
+        version: 0.7.0-development.131(kysely@0.28.21)(next@16.5.3(@babel/core@7.29.13)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.108.2))(react@19.3.1)
       '@sharadox/time-web-library':
         specifier: ^0.5.1
         version: 0.5.1(react@19.3.1)
@@ -893,8 +893,8 @@ packages:
       eslint-config-next:
         optional: true
 
-  '@sharadox/icon-web-library@0.9.1':
-    resolution: {integrity: sha512-4dwyMIRngTEWWZe8F3OIEB7ggphHFZe6vkNOIYpRbZJ34JXUwwxsZwj0KusSjwFUgl8/jc0kk1hvZqHyvzQKZw==}
+  '@sharadox/icon-web-library@0.10.0-development.99':
+    resolution: {integrity: sha512-m9FrIiqI6APbJg4KSWIX7Z+JP2daI4QGjkDnW2FCsxBUhXyP0kOoRWe9pBdQH0p6WUsBsdKqIUqvjwdjLVMx3w==}
     engines: {node: '>=26'}
     peerDependencies:
       react: '>=19'
@@ -902,8 +902,8 @@ packages:
       react:
         optional: true
 
-  '@sharadox/interface-web-library@0.6.5':
-    resolution: {integrity: sha512-SeleS31vD+uoS6CcJwy67jIgcd1Ulf5qWr/3w/eUiSxqi3X2CWHtFDFoEgb6JdHiYfdM0QEfVWiDPnp15a6bGQ==}
+  '@sharadox/interface-web-library@0.7.0-development.131':
+    resolution: {integrity: sha512-LMRnFWkxgp3PJ7/pD8nKlW0swp3tUV1o6mdRS5TrgUCozJ8pCIDxikAIDLhSAblDOHIRbRFIX4RgjCvtSABPGA==}
     engines: {node: '>=26'}
     peerDependencies:
       kysely: '>=0.28'
@@ -2864,13 +2864,13 @@ snapshots:
       - '@typescript/native'
       - supports-color
 
-  '@sharadox/icon-web-library@0.9.1(react@19.3.1)':
+  '@sharadox/icon-web-library@0.10.0-development.99(react@19.3.1)':
     optionalDependencies:
       react: 19.3.1
 
-  '@sharadox/interface-web-library@0.6.5(kysely@0.28.21)(next@16.5.3(@babel/core@7.29.13)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.108.2))(react@19.3.1)':
+  '@sharadox/interface-web-library@0.7.0-development.131(kysely@0.28.21)(next@16.5.3(@babel/core@7.29.13)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.108.2))(react@19.3.1)':
     dependencies:
-      '@sharadox/icon-web-library': 0.9.1(react@19.3.1)
+      '@sharadox/icon-web-library': 0.10.0-development.99(react@19.3.1)
       '@sharadox/pointer-web-library': 0.5.1(react@19.3.1)
       '@sharadox/time-web-library': 0.5.1(react@19.3.1)
       '@sharadox/web-library': 0.12.1

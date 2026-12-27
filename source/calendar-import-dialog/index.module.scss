@@ -1,0 +1,59 @@
+@use "style/calendar" as *;
+
+:where(.body) {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 16px;
+}
+:where(.file) {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  min-width: 0;
+}
+:where(.label) {
+  color: $soft;
+  font-size: $label-size;
+}
+:where(.input) {
+  @include visually-hidden;
+}
+:where(.choice) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  min-width: 0;
+}
+:where(.name) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+:where(.hint) {
+  color: $soft;
+  font-size: 13px;
+}
+:where(.error) {
+  color: $danger;
+  font-size: 13px;
+}
+:where(.summary) {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+:where(.sentence) {
+  margin: 0;
+  text-align: start;
+}
+:where(.skipped) {
+  margin: 0;
+  padding-inline-start: 20px;
+  color: $soft;
+  overflow-wrap: anywhere;
+}
+:where(.buttons) {
+  justify-content: flex-end;
+}

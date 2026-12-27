@@ -1,4 +1,4 @@
-import type { RenderProtection } from "@sharadox/calendar-web-library/field-protection/type";
+import type { EncryptionBadgeWords } from "@sharadox/interface-web-library/encryption-badge/type";
 import type { CalendarLocale } from "@sharadox/calendar-web-library/calendar-words/type";
 
 /** A guest of an event. */
@@ -62,6 +62,6 @@ export interface EventEditorProperties {
   /** Deletes the existing event (the scope as for saving): true once deleted. */
   onDelete?: (scope: EventEditScope | null) => Promise<boolean>;
   onClose: () => void;
-  /** Draws each field's protection (interface-web-library's `EncryptionBadge`); nothing is drawn without it. */
-  renderProtection?: RenderProtection;
+  /** The encryption badges' words (interface-web-library's `ENCRYPTION_BADGE_WORDS` in the reader's language unless told). */
+  encryptionWords?: EncryptionBadgeWords;
 }

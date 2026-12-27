@@ -2,6 +2,10 @@
 
 What changed in each version of `@sharadox/calendar-web-library`, newest first.
 
+## 0.3.2
+
+The calendar's side panel, its add, edit and delete dialogs, sharing with fingerprints and permissions, ICS import with its summary and the locked state; every field now carries interface-web-library's EncryptionBadge.
+
 ## 0.3.1
 
 The calendar client on the folder client (calendars, events, ICS import and export), and the server pieces: event tables for any schema, the folder library's readable hook, range reads and due reminders.

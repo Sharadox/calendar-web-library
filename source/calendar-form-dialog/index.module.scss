@@ -1,0 +1,69 @@
+@use "style/calendar" as *;
+
+:where(.form) {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 16px;
+}
+:where(.field) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px 12px;
+  min-width: 0;
+}
+:where(.control) {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+:where(.protection) {
+  display: flex;
+  align-items: center;
+}
+:where(.colors) {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+:where(.legend) {
+  color: $soft;
+  font-size: $label-size;
+}
+:where(.swatches) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+:where(.swatch) {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  background: var(--swatch-color);
+  cursor: pointer;
+  transition: box-shadow 0.2s $ease;
+  &:has(:checked) {
+    box-shadow:
+      0 0 0 2px $raised,
+      0 0 0 4px var(--swatch-color);
+  }
+  &:has(:focus-visible) {
+    outline: 2px solid $accent;
+    outline-offset: 4px;
+  }
+}
+:where(.radio) {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+:where(.buttons) {
+  justify-content: flex-end;
+}

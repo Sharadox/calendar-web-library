@@ -1,0 +1,14 @@
+@use "style/calendar" as *;
+
+:where(.locked) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-width: 0;
+  min-height: 320px;
+  padding: 24px 16px;
+  border: 1px solid $line;
+  border-radius: $radius;
+  background: $raised;
+}

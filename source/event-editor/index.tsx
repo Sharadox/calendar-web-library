@@ -7,6 +7,8 @@ import { Checkbox } from "@sharadox/interface-web-library/checkbox";
 import { DateField } from "@sharadox/interface-web-library/date-field";
 import { DateTimeField } from "@sharadox/interface-web-library/date-time-field";
 import { Dialog } from "@sharadox/interface-web-library/dialog";
+import { EncryptionBadge } from "@sharadox/interface-web-library/encryption-badge";
+import { ENCRYPTION_BADGE_WORDS } from "@sharadox/interface-web-library/encryption-badge-words";
 import { NumberField } from "@sharadox/interface-web-library/number-field";
 import { Section } from "@sharadox/interface-web-library/section";
 import { Select } from "@sharadox/interface-web-library/select";
@@ -19,7 +21,7 @@ import { nextReminder, REMINDER_OFFSETS, reminderText } from "@sharadox/calendar
 import { REPEAT_WEEKDAYS, repeatChoice, repeatRule, weekdayCode } from "@sharadox/calendar-web-library/repeat-rule";
 import { TimeZoneSelect } from "@sharadox/calendar-web-library/time-zone-select";
 import type { CalendarText } from "@sharadox/calendar-web-library/calendar-words/type";
-import type { FieldProtection } from "@sharadox/calendar-web-library/field-protection/type";
+import type { EncryptionKind } from "@sharadox/interface-web-library/encryption-badge/type";
 import type {
   EventDraft,
   EventEditScope,
@@ -122,7 +124,7 @@ function draftOf(form: FormState): EventDraft {
 /**
  * The event editor, in a dialog: Title, Place, Notes and Guests (end-to-end encrypted); All Day, Starts, Ends, Time
  * Zone, Repeat and Reminders (readable, so reminders can be sent: marked Not Encrypted with that reason); and its
- * Calendar. Every field is marked through `renderProtection`. Errors show as soon as a value is wrong; Save and
+ * Calendar. Every field carries its encryption badge (interface-web-library's `EncryptionBadge`, compact, beside it). Errors show as soon as a value is wrong; Save and
  * Delete show a spinner, then a notification. A repeating event asks This Event or All Events first.
  *
  * @example
@@ -153,7 +155,7 @@ function EditorForm({
   onSave,
   onDelete,
   onClose,
-  renderProtection,
+  encryptionWords = ENCRYPTION_BADGE_WORDS[locale],
 }: EventEditorProperties) {
   const words = CALENDAR_WORDS.editor;
   const common = CALENDAR_WORDS.common;
@@ -171,10 +173,16 @@ function EditorForm({
   const problems = problemsOf(form);
   const shown = (problem?: CalendarText) => (problem ? say(problem, locale) : null);
   const reason = say(CALENDAR_WORDS.protection.notEncryptedReason, locale);
-  const marked = (name: string, protection: FieldProtection, children: ReactNode, why?: string) => (
+  const marked = (name: string, kind: EncryptionKind, children: ReactNode, why?: string) => (
     <div className={styles.field} data-field={name}>
       <div className={styles.control}>{children}</div>
-      {renderProtection && <div className={styles.protection}>{renderProtection(protection, why)}</div>}
+      <div className={styles.protection}>
+        {kind === "none" ? (
+          <EncryptionBadge kind="none" reason={why!} words={encryptionWords} compact />
+        ) : (
+          <EncryptionBadge kind="end-to-end" words={encryptionWords} compact />
+        )}
+      </div>
     </div>
   );
 
@@ -297,7 +305,7 @@ function EditorForm({
             <div className={styles.fields}>
               {marked(
                 "title",
-                "end-to-end-encrypted",
+                "end-to-end",
                 <TextField
                   label={say(words.title, locale)}
                   value={form.title}
@@ -306,7 +314,7 @@ function EditorForm({
               )}
               {marked(
                 "place",
-                "end-to-end-encrypted",
+                "end-to-end",
                 <TextField
                   label={say(words.place, locale)}
                   value={form.place}
@@ -315,7 +323,7 @@ function EditorForm({
               )}
               {marked(
                 "notes",
-                "end-to-end-encrypted",
+                "end-to-end",
                 <TextArea
                   label={say(words.notes, locale)}
                   value={form.notes}
@@ -325,7 +333,7 @@ function EditorForm({
               )}
               {marked(
                 "guests",
-                "end-to-end-encrypted",
+                "end-to-end",
                 <div className={styles.list}>
                   <div className={styles.adding}>
                     <TextField
@@ -380,7 +388,7 @@ function EditorForm({
             <div className={styles.fields}>
               {marked(
                 "all-day",
-                "not-encrypted",
+                "none",
                 <Checkbox
                   label={say(words.allDay, locale)}
                   checked={form.allDay}
@@ -406,7 +414,7 @@ function EditorForm({
                 <>
                   {marked(
                     "start",
-                    "not-encrypted",
+                    "none",
                     <DateField
                       label={say(words.starts, locale)}
                       words={dateWords}
@@ -421,7 +429,7 @@ function EditorForm({
                   )}
                   {marked(
                     "end",
-                    "not-encrypted",
+                    "none",
                     <DateField
                       label={say(words.ends, locale)}
                       words={dateWords}
@@ -439,7 +447,7 @@ function EditorForm({
                 <>
                   {marked(
                     "start",
-                    "not-encrypted",
+                    "none",
                     <DateTimeField
                       label={say(words.starts, locale)}
                       timeLabel={say(words.startTime, locale)}
@@ -455,7 +463,7 @@ function EditorForm({
                   )}
                   {marked(
                     "end",
-                    "not-encrypted",
+                    "none",
                     <DateTimeField
                       label={say(words.ends, locale)}
                       timeLabel={say(words.endTime, locale)}
@@ -473,7 +481,7 @@ function EditorForm({
               )}
               {marked(
                 "time-zone",
-                "not-encrypted",
+                "none",
                 <TimeZoneSelect
                   locale={locale}
                   label={say(words.timeZone, locale)}
@@ -485,7 +493,7 @@ function EditorForm({
               )}
               {marked(
                 "repeat",
-                "not-encrypted",
+                "none",
                 <div className={styles.list}>
                   <Select
                     label={say(words.repeat, locale)}
@@ -554,7 +562,7 @@ function EditorForm({
               )}
               {marked(
                 "reminders",
-                "not-encrypted",
+                "none",
                 <fieldset className={styles.list}>
                   <legend className={styles.legend}>{say(words.reminders, locale)}</legend>
                   {form.reminders.length === 0 && <p className={styles.sentence}>{say(words.remindersNone, locale)}</p>}
@@ -599,7 +607,7 @@ function EditorForm({
 
           {marked(
             "calendar",
-            "not-encrypted",
+            "none",
             <Select
               label={say(words.calendar, locale)}
               options={calendars.map(({ id, name }) => ({ value: id, label: name }))}

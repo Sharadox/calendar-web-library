@@ -173,6 +173,11 @@ export const CALENDAR_WORDS = {
     export: { en: "Export", pt: "Exportar" },
     shared: { en: "Shared", pt: "Partilhado" },
     pending: { en: "Invitation Pending", pt: "Convite Pendente" },
+    accept: { en: "Accept Invitation", pt: "Aceitar Convite" },
+    visibilityFailed: {
+      en: "That calendar couldn't be shown or hidden. Please try again.",
+      pt: "Não foi possível mostrar ou esconder esse calendário. Tente novamente.",
+    },
     empty: { en: "No Calendars", pt: "Sem Calendários" },
     emptyDescription: {
       en: "Add a calendar to start keeping your events here.",
@@ -186,7 +191,7 @@ export const CALENDAR_WORDS = {
     nameRequired: { en: "Give the calendar a name.", pt: "Dê um nome ao calendário." },
     color: { en: "Color", pt: "Cor" },
     description: { en: "Description", pt: "Descrição" },
-    deleteTitle: { en: "Delete Calendar", pt: "Eliminar Calendário" },
+    deleteTitle: { en: (name: string) => `Delete ${name}`, pt: (name: string) => `Eliminar ${name}` },
     deleteWarning: {
       en: "Every event in this calendar is deleted with it, for everyone it is shared with.",
       pt: "Todos os eventos deste calendário são eliminados com ele, para todos com quem está partilhado.",
@@ -232,6 +237,7 @@ export const CALENDAR_WORDS = {
       pt: "Deixam de receber este calendário de imediato. Depois criamos uma chave nova, para que nada escrito a partir de agora possa ser lido por eles. O que já viram, podem ter guardado.",
     },
     removed: { en: "Removed.", pt: "Removido." },
+    you: { en: "You", pt: "A Sua Conta" },
     permissionsOf: { en: (who: string) => `Permissions of ${who}`, pt: (who: string) => `Permissões de ${who}` },
   },
   import: {
@@ -263,7 +269,7 @@ export const CALENDAR_WORDS = {
       en: (count: number) => (count === 1 ? "1 event skipped:" : `${count} events skipped:`),
       pt: (count: number) => (count === 1 ? "1 evento ignorado:" : `${count} eventos ignorados:`),
     },
-    untitled: { en: "Untitled Event", pt: "Evento sem Título" },
+    line: { en: (line: number) => `Line ${line}`, pt: (line: number) => `Linha ${line}` },
     reason: {
       duplicate: { en: "Already in this calendar.", pt: "Já está neste calendário." },
       "missing-start": { en: "It has no start.", pt: "Não tem início." },
@@ -271,6 +277,17 @@ export const CALENDAR_WORDS = {
       "unknown-time-zone": { en: "Its time zone is unknown.", pt: "O fuso horário é desconhecido." },
       invalid: { en: "It couldn't be read.", pt: "Não pôde ser lido." },
     },
+  },
+  color: {
+    blue: { en: "Blue", pt: "Azul" },
+    green: { en: "Green", pt: "Verde" },
+    red: { en: "Red", pt: "Vermelho" },
+    orange: { en: "Orange", pt: "Laranja" },
+    purple: { en: "Purple", pt: "Roxo" },
+    teal: { en: "Teal", pt: "Azul-Petróleo" },
+    pink: { en: "Pink", pt: "Rosa" },
+    gray: { en: "Gray", pt: "Cinzento" },
+    other: { en: "Its Own Color", pt: "Cor Própria" },
   },
   locked: {
     title: { en: "Your Data Is Locked", pt: "Os Seus Dados Estão Bloqueados" },
