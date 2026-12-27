@@ -12,11 +12,11 @@ importers:
         specifier: ^0.9.0
         version: 0.9.0(@electric-sql/pglite@0.5.16)(eslint@9.39.5)
       '@sharadox/encrypted-folder-web-library':
-        specifier: 0.5.0-may-enforce.30
-        version: 0.5.0-may-enforce.30(@electric-sql/pglite@0.5.16)(eslint@9.39.5)
+        specifier: 0.5.0-may-enforce.33
+        version: 0.5.0-may-enforce.33(@electric-sql/pglite@0.5.16)(eslint@9.39.5)
       '@sharadox/end-to-end-encryption-web-library':
-        specifier: ^0.3.0
-        version: 0.3.0
+        specifier: 0.4.0-may-enforce.24
+        version: 0.4.0-may-enforce.24
       '@sharadox/icon-web-library':
         specifier: ^0.10.0
         version: 0.10.0(react@19.3.1)
@@ -873,12 +873,12 @@ packages:
       eslint:
         optional: true
 
-  '@sharadox/encrypted-folder-web-library@0.5.0-may-enforce.30':
-    resolution: {integrity: sha512-Cjmmq0p0lmOm8+0god530JjPsp/xYjdX6A4R7YsCgtOIoxVU0PiSqKp1IPFfUWIcduEraPaxXxP2Old6mttupQ==}
+  '@sharadox/encrypted-folder-web-library@0.5.0-may-enforce.33':
+    resolution: {integrity: sha512-G1LRuf6CFO9QyGq1PBIUxFQR38JYacS7s6ecKD1gye5Ta58n+Zkix1SAFlmjai9+UjN8xQbzJJ26Srxf+4WnCg==}
     engines: {node: '>=26'}
 
-  '@sharadox/end-to-end-encryption-web-library@0.3.0':
-    resolution: {integrity: sha512-ElBrLMkhuDkk4s8i+U9HJdOtk5fGQtEdmSJ273+EDs0gZOlimr92sBf9ADXCTupAZ7niW0s3n6RT7Ms2ZZD2zw==}
+  '@sharadox/end-to-end-encryption-web-library@0.4.0-may-enforce.24':
+    resolution: {integrity: sha512-oLkpfH/TSPj3LI/JzpowJqw11nzJkWnFkj30nuP3W4bWFtHuW7/ld9aGILHiFI8pl5sS86ag3iRx8y7bBbY5eg==}
     engines: {node: '>=26'}
     hasBin: true
 
@@ -2836,10 +2836,10 @@ snapshots:
       '@electric-sql/pglite': 0.5.16
       eslint: 9.39.5
 
-  '@sharadox/encrypted-folder-web-library@0.5.0-may-enforce.30(@electric-sql/pglite@0.5.16)(eslint@9.39.5)':
+  '@sharadox/encrypted-folder-web-library@0.5.0-may-enforce.33(@electric-sql/pglite@0.5.16)(eslint@9.39.5)':
     dependencies:
       '@sharadox/database-web-library': 0.9.0(@electric-sql/pglite@0.5.16)(eslint@9.39.5)
-      '@sharadox/end-to-end-encryption-web-library': 0.3.0
+      '@sharadox/end-to-end-encryption-web-library': 0.4.0-may-enforce.24
       '@sharadox/web-library': 0.14.0
       kysely: 0.28.21
       zod: 4.6.7
@@ -2847,7 +2847,7 @@ snapshots:
       - '@electric-sql/pglite'
       - eslint
 
-  '@sharadox/end-to-end-encryption-web-library@0.3.0':
+  '@sharadox/end-to-end-encryption-web-library@0.4.0-may-enforce.24':
     dependencies:
       '@scure/bip39': 2.5.0
       '@sharadox/web-library': 0.14.0

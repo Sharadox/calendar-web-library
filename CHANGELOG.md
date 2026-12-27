@@ -4,7 +4,7 @@ What changed in each version of `@sharadox/calendar-web-library`, newest first.
 
 ## 0.4.3
 
-failure-words: failureWords(error) says the account system's refusal (prohibition, authorization, authentication, closed) carried by a rejected change, in English and Portuguese (CALENDAR_WORDS.common.refused); every dialog uses it when its change callback rejects, the generic words otherwise.
+failure-words: failureWords(error) says the account system's refusal (prohibition, authorization, authentication, closed) carried by a rejected change, in English and Portuguese (CALENDAR_WORDS.common.refused); every dialog uses it when its change callback rejects, the generic words otherwise. Pins encrypted-folder-web-library 0.5.0-may-enforce.33 and end-to-end-encryption-web-library 0.4.0-may-enforce.24 (FolderApiError's refusal), one copy each.
 
 ## 0.4.2
 
