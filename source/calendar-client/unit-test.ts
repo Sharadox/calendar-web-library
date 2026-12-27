@@ -334,3 +334,40 @@ test("rethrows any other refusal while ensuring the Personal calendar, and refus
   );
   expect(await folderClient.folderList()).toHaveLength(1);
 });
+
+test("never takes another product's folder for a calendar: it isn't listed, and its events can't be listed or exported", async () => {
+  const server = createTestFolderServer();
+  const owner = await server.addAccount("owner");
+  const friend = await server.addAccount("friend");
+  const folders = (user: typeof owner) =>
+    createFolderClient({
+      address: "https://calendar.example",
+      token: user.token,
+      fetch: server.fetch,
+      identity: user.identity,
+    });
+  const calendar = createCalendarClient({ folderClient: folders(owner), productId: "x" });
+  const vault = await folders(owner).folderCreate({ metadata: { name: "Vault", kind: "vault" } });
+  // Even an item shaped like an event isn't read as one from a folder that isn't a calendar.
+  await folders(owner).itemCreate({
+    folderId: vault,
+    content: content("Bank"),
+    readable: schedule("2027-01-04T10:00:00Z"),
+  });
+  const shared = await folders(friend).folderCreate({ metadata: { name: "Shared Vault", kind: "vault" } });
+  await folders(friend).memberAdd({
+    folderId: shared,
+    identifier: "owner",
+    permission: { write: false, delete: false, share: false },
+  });
+  expect((await folders(owner).folderList()).map(({ id }) => id).sort()).toEqual([vault, shared].sort());
+  expect(await calendar.calendarList()).toEqual([]);
+  const range = { from: "2027-01-01T00:00:00Z", to: "2027-02-01T00:00:00Z" };
+  expect(await calendar.eventList(range)).toEqual([]);
+  for (const folderId of [vault, shared]) {
+    await expect(calendar.eventList({ ...range, folderIds: [folderId] })).rejects.toThrow(
+      `folder ${folderId} isn't a calendar`,
+    );
+    await expect(calendar.icsExport(folderId)).rejects.toThrow(`folder ${folderId} isn't a calendar`);
+  }
+});

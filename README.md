@@ -162,11 +162,14 @@ const { events, skipped } = parseIcs(text, { timeZone: "Europe/Lisbon" });
     fingerprint is always the inviter's (a member with Share may invite, not only the owner). A TypeError when no
     member holds the inviter's key;
   - `eventList({ from, to, folderIds? }): CalendarEventItem[]` (events touching the range, from every accepted
-    calendar unless told, trash left out; expand them with `listOccurrences`), `eventRead(eventId)`,
+    calendar unless told, trash left out; expand them with `listOccurrences`; a `folderIds` entry that isn't one of
+    the account's calendars, like another product's folder, is refused with a TypeError), `eventRead(eventId)`,
     `eventCreate(folderId, content, schedule): id`, `eventWrite(eventId, content, schedule)`,
     `eventMove(eventId, folderId)`, `eventDelete(eventId)`, `eventRestore(eventId)`;
   - `icsImport(folderId, text): { created, duplicates, skipped }` (events whose UID is already in the folder are
-    counted, not imported again; `skipped` is ics-parse's, with its `IcsSkipReason` identifiers), `icsExport(folderId): string` (PRODID `productId`, the calendar's name).
+    counted, not imported again; `skipped` is ics-parse's, with its `IcsSkipReason` identifiers), `icsExport(folderId): string` (PRODID `productId`, the calendar's name; a folder that isn't a calendar is refused).
+    Only folders whose decrypted metadata is calendar-shaped (`calendarMetadataSchema`) count as calendars, owned or
+    pending: a second line of defense beside each product's own folder server and schema.
 - `type CalendarEventItem = { id; folderId; content: EventContent; schedule: EventSchedule; deleted }`.
 
 ```ts
