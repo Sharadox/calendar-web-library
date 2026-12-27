@@ -2,6 +2,10 @@
 
 What changed in each version of `@sharadox/calendar-web-library`, newest first.
 
+## 0.3.6
+
+Pins encrypted-folder-web-library 0.2.1, whose migration deletes a folder with its owner's account; a test guards that deleting the owning account takes the calendar's events and their readable times with it.
+
 ## 0.3.5
 
 The event editor's Reminders field has its own Not Encrypted reason: reminder emails show only the time, never the event.
