@@ -1,0 +1,22 @@
+import type { CalendarLocale } from "@sharadox/calendar-web-library/calendar-words/type";
+import type { ShareAccount } from "@sharadox/calendar-web-library/calendar-share-dialog/type";
+
+/**
+ * Who shared a calendar with this account: their Identifier, their Name when they show one, and their fingerprint
+ * (end-to-end-encryption-web-library's `fingerprint`: 8 groups of 4). From the calendar client's
+ * `calendarSharerRead`: the member who invited this account (any member with Share, not only the owner), with the
+ * inviter's fingerprint.
+ */
+export type CalendarSharer = ShareAccount;
+
+export interface CalendarInvitationDialogProperties {
+  open: boolean;
+  locale: CalendarLocale;
+  /** The calendar's name. */
+  calendarName: string;
+  /** Who shared it; null while it is read (its place waits, and Accept can't be pressed). */
+  sharer: CalendarSharer | null;
+  /** Accepts the invitation: true once accepted (the dialog closes), false to stay. */
+  onAccept: () => Promise<boolean>;
+  onClose: () => void;
+}

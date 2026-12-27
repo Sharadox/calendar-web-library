@@ -1,0 +1,38 @@
+@use "style/calendar" as *;
+
+:where(.body) {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 20px;
+}
+:where(.sharer) {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+  min-width: 0;
+}
+:where(.who) {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+}
+:where(.name) {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+:where(.identifier) {
+  color: $soft;
+  overflow-wrap: anywhere;
+}
+:where(.sentence) {
+  margin: 0;
+  color: $soft;
+  text-align: start;
+}
+:where(.buttons) {
+  justify-content: flex-end;
+}

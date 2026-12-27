@@ -2,6 +2,54 @@
 
 What changed in each version of `@sharadox/calendar-web-library`, newest first.
 
+## 0.3.9
+
+A folder that isn't a calendar (another product's, like a Credentials vault, owned or a pending invitation) is never treated as one: calendarList leaves it out as before, and eventList with its id in folderIds or icsExport on it is now refused with a TypeError instead of reading its items as events.
+
+## 0.3.8
+
+The calendar client makes the account's Personal calendar once: calendarPersonalEnsure({ metadata }) returns the account's default calendar, creating it on the first visit with default: true, and when two tabs ask at the same time the one refused with 409 default-exists reads the list again and returns the same calendar. calendarCreate(metadata, { default? }) and Calendar.default come from end-to-end-encryption-web-library 0.3.0-development.17 and encrypted-folder-web-library 0.3.0-development.19 (migration 0003-folder-default), now pinned.
+
+## 0.3.7
+
+Pins interface-web-library 0.7.1-development.134, the build account-web-library 0.36 uses, so a site carries one copy.
+
+## 0.3.6
+
+Pins encrypted-folder-web-library 0.2.1, whose migration deletes a folder with its owner's account; a test guards that deleting the owning account takes the calendar's events and their readable times with it.
+
+## 0.3.5
+
+The event editor's Reminders field has its own Not Encrypted reason: reminder emails show only the time, never the event.
+
+## 0.3.4
+
+The calendar client's calendarSharerRead(calendar) names who invited this account to a calendar (the member who signed its key, any member with Share, not only the owner) with the inviter's fingerprint; Calendar carries folder-client's inviter (end-to-end-encryption-web-library 0.2.0-development.14). The README no longer says to show the owner.
+
+## 0.3.3
+
+One occurrence type: the views take the core's Occurrence, so listOccurrences' output goes straight in (the interface's ViewOccurrence is gone). ICS skip reasons are fixed identifiers (IcsSkipReason: unterminated, cancelled, missing-start, unknown-time-zone, unsupported-rule, duplicate, invalid; ICS_SKIP_REASONS), a UID repeated in a file is skipped as duplicate, and the import dialog translates every one. Accept Invitation opens CalendarInvitationDialog, which shows who shared the calendar and their fingerprint to compare before Accept (CalendarListItem.sharer; onAccept answers true once accepted). The week and day views can create events by keyboard: roving hour slots, the arrows, Home and End move, Enter or Space create an hour. The time zone field works fully by keyboard (Enter takes the first zone found without sending the form, Escape empties the search).
+
+## 0.3.2
+
+The calendar's side panel, its add, edit and delete dialogs, sharing with fingerprints and permissions, ICS import with its summary and the locked state; every field now carries interface-web-library's EncryptionBadge.
+
+## 0.3.1
+
+The calendar client on the folder client (calendars, events, ICS import and export), and the server pieces: event tables for any schema, the folder library's readable hook, range reads and due reminders.
+
+## 0.3.0
+
+The calendar's interface pieces: the toolbar, the month, week, day and agenda views, and the event editor (repeat presets as RRULE values, reminders, guests, time zones, each field marked with its protection).
+
+## 0.2.1
+
+Recurrence in the event's own time zone (RFC 5545 rules, exclusions, occurrences in a range), and ICS import and export that read Google and Proton Calendar files.
+
+## 0.2.0
+
+The event's types and schemas: EventContent (encrypted), EventSchedule (readable), Occurrence and the calendar's metadata.
+
 ## 0.1.0
 
 Started from the Sharadox library template: the scaffold, its license and the branch flow.

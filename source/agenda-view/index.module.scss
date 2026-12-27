@@ -1,0 +1,79 @@
+@use "style/calendar" as *;
+
+:where(.agenda) {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 24px;
+  width: 100%;
+  min-width: 0;
+}
+:where(.day) {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+:where(.date) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-family: $display;
+  font-size: 16px;
+  text-align: start;
+}
+:where(.today) {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: $accent;
+  color: var(--interface-accent-text, #ffffff);
+  font-size: $label-size;
+}
+:where(.list) {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+:where(.occurrence) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 4px 16px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid $line;
+  border-inline-start: 4px solid var(--occurrence-color, #{$accent});
+  border-radius: $small-radius;
+  background: $raised;
+  color: $text;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition: background-color 0.2s $ease;
+  @include focus;
+  &:hover {
+    background: $surface;
+  }
+}
+:where(.time) {
+  flex: 0 0 auto;
+  min-width: 9em;
+  color: $soft;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+:where(.title) {
+  flex: 1 1 12em;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+:where(.hidden) {
+  @include visually-hidden;
+}
