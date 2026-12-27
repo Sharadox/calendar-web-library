@@ -293,8 +293,9 @@ className? })`: the coming days (30) with something on them, grouped by day, eac
 
 - **`event-editor`** `EventEditor({ open, locale, event, existing, recurring?, calendars, timeZones?, today?,
 weekStart?, onSave, onDelete?, onClose, encryptionWords? })`: a dialog with Title, Place, Notes and Guests (badge
-  `end-to-end`), All Day, Starts, Ends, Time Zone, Repeat and Reminders (badge `none`, with "Event times stay readable
-  so we can send your reminders."), and Calendar (`none`: "The server knows which calendar an event is in, never the
+  `end-to-end`), All Day, Starts, Ends, Time Zone and Repeat (badge `none`, with "Event times stay readable so we can
+  send your reminders."), Reminders (`none`, with its own reason: "Reminder emails show only the time, never the
+  event."), and Calendar (`none`: "The server knows which calendar an event is in, never the
   calendar's name."). `event` is an `EventDraft` `{ title, place, notes, guests:
 { name, email }[], allDay, start, end, timeZone, rule, reminders, folderId }` (the `EventContent` and
   `EventSchedule` shapes, plus the calendar); the editor gives one back to `onSave(draft, scope)`, which answers true

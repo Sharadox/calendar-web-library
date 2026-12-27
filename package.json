@@ -1,6 +1,6 @@
 {
   "name": "@sharadox/calendar-web-library",
-  "version": "0.3.4",
+  "version": "0.3.5",
   "description": "End-to-end encrypted calendars: events, recurrence (RFC 5545), time zones, reminders, ICS import and export, and the calendar's views and editor.",
   "private": false,
   "license": "SEE LICENSE IN LICENSE.md",

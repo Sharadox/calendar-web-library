@@ -2,6 +2,10 @@
 
 What changed in each version of `@sharadox/calendar-web-library`, newest first.
 
+## 0.3.5
+
+The event editor's Reminders field has its own Not Encrypted reason: reminder emails show only the time, never the event.
+
 ## 0.3.4
 
 The calendar client's calendarSharerRead(calendar) names who invited this account to a calendar (the member who signed its key, any member with Share, not only the owner) with the inviter's fingerprint; Calendar carries folder-client's inviter (end-to-end-encryption-web-library 0.2.0-development.14). The README no longer says to show the owner.

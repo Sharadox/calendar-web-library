@@ -121,6 +121,23 @@ test("marks every field with its encryption badge: encrypted content, readable t
   );
 });
 
+test("the Reminders field has its own Not Encrypted reason, in both languages; the other times keep theirs", () => {
+  const { view } = editor();
+  const reminders = () => dialog().querySelector('[data-field="reminders"] [data-encryption]')!;
+  const times = () => [...dialog().querySelectorAll('[data-encryption="none"]')].slice(0, 5);
+  expect(reminders().getAttribute("data-encryption")).toBe("none");
+  expect(within(reminders() as HTMLElement).getByRole("button", { name: "Not Encrypted" })).toBeTruthy();
+  expect(reminders().textContent).toContain("Reminder emails show only the time, never the event.");
+  expect(reminders().textContent).not.toContain("Event times stay readable");
+  for (const badge of times()) {
+    expect(badge.closest("[data-field]")!.getAttribute("data-field")).not.toBe("reminders");
+    expect(badge.textContent).toContain("Event times stay readable so we can send your reminders.");
+  }
+  view.unmount();
+  editor({ locale: "pt" });
+  expect(reminders().textContent).toContain("Os emails de lembrete mostram só a hora, nunca o evento.");
+});
+
 test("the badges take the caller's words", () => {
   editor({
     encryptionWords: {
