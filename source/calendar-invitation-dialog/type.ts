@@ -3,9 +3,9 @@ import type { ShareAccount } from "@sharadox/calendar-web-library/calendar-share
 
 /**
  * Who shared a calendar with this account: their Identifier, their Name when they show one, and their fingerprint
- * (end-to-end-encryption-web-library's `fingerprint`: 8 groups of 4). From folder-client's `memberList`: the
- * member who invited this account (today the calendar's owner, the member with `owner: true`, as `folderList`
- * doesn't name the inviter).
+ * (end-to-end-encryption-web-library's `fingerprint`: 8 groups of 4). From the calendar client's
+ * `calendarSharerRead`: the member who invited this account (any member with Share, not only the owner), with the
+ * inviter's fingerprint.
  */
 export type CalendarSharer = ShareAccount;
 

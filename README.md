@@ -149,6 +149,12 @@ const { events, skipped } = parseIcs(text, { timeZone: "Europe/Lisbon" });
   client; the schedule goes beside it as `readable` and is checked again when read back (it isn't signed). Methods:
   - `calendarList(): Calendar[]` (folders whose metadata is a calendar's), `calendarCreate(metadata): id`,
     `calendarRename(folderId, metadata)`, `calendarDelete(folderId)`;
+  - `calendarSharerRead(calendar): CalendarSharer` (`{ identifier, fingerprint }`): who invited this account to a
+    calendar, for `CalendarInvitationDialog`. Each `Calendar` carries folder-client's `inviter`
+    `{ signingPublicKey, fingerprint, memberId? }`, the signer of this account's own key wrap, already
+    signature-checked; the member is found by `memberId`, or by `signingPublicKey` when it is missing, and the
+    fingerprint is always the inviter's (a member with Share may invite, not only the owner). A TypeError when no
+    member holds the inviter's key;
   - `eventList({ from, to, folderIds? }): CalendarEventItem[]` (events touching the range, from every accepted
     calendar unless told, trash left out; expand them with `listOccurrences`), `eventRead(eventId)`,
     `eventCreate(folderId, content, schedule): id`, `eventWrite(eventId, content, schedule)`,
@@ -325,9 +331,10 @@ visible)` answering false flips it back, with a notification), its state (Shared
   Name and Identifier) and their fingerprint (8 groups of 4, with a copy button), with "Compare it with the
   fingerprint … reads you from their Account Settings. If it differs, don't accept…"; Cancel and Accept (a spinner,
   then "Invitation accepted." or the failure). While `sharer` is null its place shows a skeleton and Accept can't be
-  pressed. Where the sharer comes from: folder-client's `memberList({ folderId })` (an invited member may call it)
-  gives each member's `identifier`, `owner` and `fingerprint`; `folderList` doesn't yet name who invited this account,
-  so take the member with `owner: true` (the Name, if any, from the application's own accounts).
+  pressed. Where the sharer comes from: the calendar client's `calendarSharerRead(calendar)`, which finds the member
+  who invited this account (the calendar's `inviter`, from the signer of this account's own key to it) and gives the
+  inviter's fingerprint. That may be any member with Share, not only the owner, so never show the owner instead; add
+  the Name, if any, from the application's own accounts.
 - **`calendar-form-dialog`** `CalendarFormDialog({ open, locale, mode, value?, onSave, onClose, encryptionWords? })`:
   Add Calendar or Edit Calendar: Name (required, said at once), Color (swatches read aloud by name, `CALENDAR_COLORS`;
   a color an import brought is kept as "Its Own Color") and Description, each with its `end-to-end` badge;
