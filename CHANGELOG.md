@@ -2,6 +2,10 @@
 
 What changed in each version of `@sharadox/calendar-web-library`, newest first.
 
+## 0.4.2
+
+Pins encrypted-folder-web-library 0.5.0 (the site's own authorization of every folder route through may()), so a site has one copy of it. Nothing else changed.
+
 ## 0.4.1
 
 Uses encrypted-folder-web-library 0.4.0-development.27 (its maintenance-answer, for the products' one daily maintenance route).
