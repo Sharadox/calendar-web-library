@@ -1,0 +1,68 @@
+import type { FolderClient, Folder } from "@sharadox/end-to-end-encryption-web-library/folder-client/type";
+import type { CalendarMetadata } from "@sharadox/calendar-web-library/calendar-metadata/type";
+import type { EventContent } from "@sharadox/calendar-web-library/event-content/type";
+import type { EventSchedule } from "@sharadox/calendar-web-library/event-schedule/type";
+import type { IcsSkip } from "@sharadox/calendar-web-library/ics-parse/type";
+
+/**
+ * What the calendar client needs of end-to-end-encryption-web-library's folder client: its folder and item actions,
+ * with the `readable` pass-through (an item's schedule, sent in plain text on create and write, handed back on reads).
+ */
+export type CalendarFolderClient = Pick<
+  FolderClient,
+  | "folderList"
+  | "folderCreate"
+  | "folderRename"
+  | "folderDelete"
+  | "itemList"
+  | "itemRead"
+  | "itemCreate"
+  | "itemWrite"
+  | "itemMove"
+  | "itemDelete"
+  | "itemRestore"
+>;
+
+/**
+ * What `createCalendarClient` takes: the folder client (a browser's, Node's, an agent's, later a phone's), the PRODID
+ * its ICS exports carry, the zone for an import's floating times (the platform's unless told), and the page size
+ * for reading items (100).
+ */
+export type CalendarClientOptions = {
+  folderClient: CalendarFolderClient;
+  productId: string;
+  timeZone?: string;
+  pageSize?: number;
+};
+
+/** A calendar: a Folder whose metadata is a calendar's. */
+export type Calendar = Omit<Folder, "metadata"> & { metadata: CalendarMetadata };
+
+/** An event: its item's id and folder, its decrypted content, its readable schedule, whether it is in the trash. */
+export type CalendarEventItem = {
+  id: string;
+  folderId: string;
+  content: EventContent;
+  schedule: EventSchedule;
+  deleted: boolean;
+};
+
+/** What an ICS import did: the events it made, how many it found already there by UID, what it skipped. */
+export type IcsImportResult = { created: string[]; duplicates: number; skipped: IcsSkip[] };
+
+/** The calendar client: calendars and events over the folder API, encrypted and checked inside. */
+export type CalendarClient = {
+  calendarList: () => Promise<Calendar[]>;
+  calendarCreate: (metadata: CalendarMetadata) => Promise<string>;
+  calendarRename: (folderId: string, metadata: CalendarMetadata) => Promise<void>;
+  calendarDelete: (folderId: string) => Promise<void>;
+  eventList: (input: { from: string; to: string; folderIds?: string[] }) => Promise<CalendarEventItem[]>;
+  eventRead: (eventId: string) => Promise<CalendarEventItem>;
+  eventCreate: (folderId: string, content: EventContent, schedule: EventSchedule) => Promise<string>;
+  eventWrite: (eventId: string, content: EventContent, schedule: EventSchedule) => Promise<void>;
+  eventMove: (eventId: string, folderId: string) => Promise<void>;
+  eventDelete: (eventId: string) => Promise<void>;
+  eventRestore: (eventId: string) => Promise<void>;
+  icsImport: (folderId: string, text: string) => Promise<IcsImportResult>;
+  icsExport: (folderId: string) => Promise<string>;
+};
