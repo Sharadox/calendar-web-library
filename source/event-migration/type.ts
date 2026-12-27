@@ -4,4 +4,6 @@ export interface EventMigrationOptions {
   schema: string;
   /** The table of whoever acts, which the audit columns reference (`account.application_account` by default). */
   actorTable?: string;
+  /** The accounts' table, which the reminders' deliveries reference (`account.account` by default). */
+  accountTable?: string;
 }

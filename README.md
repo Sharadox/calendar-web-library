@@ -206,12 +206,13 @@ and the audit columns (the actor is the `<schema>.actor` setting, as the folder 
 | `event_recurrence_exclusion` | `item_id`, `excluded_at` (unique pair)                                                |
 | `event_reminder`             | `item_id`, `offset_seconds` (unique pair)                                             |
 | `event_reminder_sent`        | `event_reminder_id`, `occurrence_starts_at` (unique pair)                             |
+| `event_reminder_delivery`    | `event_reminder_id`, `occurrence_starts_at`, `account_id` (unique): who got it        |
 
 #### `event-migration`, `event-migrate`
 
-- `createEventMigrations({ schema, actorTable? }): Migration[]`, `EVENT_MIGRATION_TABLE` (`event_migration`),
+- `createEventMigrations({ schema, actorTable?, accountTable? }): Migration[]`, `EVENT_MIGRATION_TABLE` (`event_migration`),
   `EVENT_TABLES`.
-- `migrateEvent(database, { schema, actorTable? }): string[]`: run after the folder library's `migrateFolder`.
+- `migrateEvent(database, { schema, actorTable?, accountTable? }): string[]`: run after the folder library's `migrateFolder`.
 
 #### `calendar-readable`
 
@@ -225,7 +226,7 @@ and the audit columns (the actor is the `<schema>.actor` setting, as the folder 
 - `readEventRange(database, { folderIds, from, to }): { itemId, folderId, schedule }[]`: the events that may touch
   the range (a superset, for `listOccurrences`), trash left out. The site checks membership of the folders first.
 
-#### `reminder-due`, `reminder-sent`
+#### `reminder-due`, `reminder-sent`, `reminder-delivery`
 
 - `listDueReminders(database, { from, to, limit? }): DueReminder[]`: each reminder due in [`from`, `to`) not yet
   marked sent: `{ eventReminderId, itemId, folderId, occurrenceStartsAt, remindAt, offsetSeconds, timeZone, allDay, accountIds }`
@@ -233,6 +234,11 @@ and the audit columns (the actor is the `<schema>.actor` setting, as the folder 
   email is sent here: that's the site's job.
 - `markReminderSent(database, { eventReminderId, occurrenceStartsAt }): boolean`: true when this call marked it;
   mark first and send only on true.
+- `markReminderDelivered(database, { eventReminderId, occurrenceStartsAt, accountId }): boolean` and
+  `listReminderDeliveries(database, { eventReminderId, occurrenceStartsAt }): Set<accountId>`: record each member
+  once their message is accepted, and skip those already done, so a retry after a failure part way through the
+  members sends only to those still waiting. The rows go with the item and with the account (`accountTable`,
+  `account.account` by default).
 
 #### `event-database`, `test-event-database`
 

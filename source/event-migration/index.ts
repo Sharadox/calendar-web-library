@@ -26,6 +26,7 @@ export const EVENT_TABLES = [
   "event_recurrence_exclusion",
   "event_reminder",
   "event_reminder_sent",
+  "event_reminder_delivery",
 ] as const;
 
 /** The furthest a reminder may be from its event, in seconds: a year of 366 days. */
@@ -90,11 +91,27 @@ function eventMigration(schema: string, actorTable: string): string {
 `;
 }
 
+function reminderDeliveryMigration(accountTable: string): string {
+  return `
+      -- Which members already got a reminder for one occurrence, so a retry after a failure part way through the
+      -- members sends only to those still waiting.
+      create table event_reminder_delivery (
+        ${ID},
+        event_reminder_id uuid not null references event_reminder (id) on delete cascade,
+        occurrence_starts_at timestamptz not null,
+        account_id uuid not null references ${accountTable} (id) on delete cascade,
+        constraint event_reminder_delivery_key unique (event_reminder_id, occurrence_starts_at, account_id)
+      );
+      create index event_reminder_delivery_account on event_reminder_delivery (account_id);
+      select audit_columns('event_reminder_delivery');
+`;
+}
+
 /**
  * calendar-web-library's migrations, forward only, for `migrate` (or `migrateEvent`, which runs them in the right
  * schema): the events' readable tables in `schema`, beside encrypted-folder-web-library's tables (run its migrations
  * first: these reference its `item`), each row going with its item, the audit columns referencing `actorTable`
- * (`account.application_account`), with the actor setting `<schema>.actor` as the folder library sets it. The same
+ * (`account.application_account`), the reminders' deliveries referencing `accountTable` (`account.account`), with the actor setting `<schema>.actor` as the folder library sets it. The same
  * options must be given every time, or the migrations read as changed.
  *
  * @example
@@ -103,8 +120,13 @@ function eventMigration(schema: string, actorTable: string): string {
 export function createEventMigrations({
   schema,
   actorTable = "account.application_account",
+  accountTable = "account.account",
 }: EventMigrationOptions): Migration[] {
   checkIdentifier(schema, "schema");
   checkIdentifier(actorTable, "table", { qualified: true });
-  return [{ name: "0001-event", sql: eventMigration(schema, actorTable) }];
+  checkIdentifier(accountTable, "table", { qualified: true });
+  return [
+    { name: "0001-event", sql: eventMigration(schema, actorTable) },
+    { name: "0002-event-reminder-delivery", sql: reminderDeliveryMigration(accountTable) },
+  ];
 }
