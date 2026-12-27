@@ -2,6 +2,10 @@
 
 What changed in each version of `@sharadox/calendar-web-library`, newest first.
 
+## 0.2.0
+
+The event's types and schemas: EventContent (encrypted), EventSchedule (readable), Occurrence and the calendar's metadata.
+
 ## 0.1.0
 
 Started from the Sharadox library template: the scaffold, its license and the branch flow.

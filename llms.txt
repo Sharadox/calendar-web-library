@@ -8,3 +8,9 @@ This file describes the repository itself, for language models and agents.
 - Agents: AGENTS.md (purpose, layout, commands, rules, how its specialist agent works); the workspace guide is https://github.com/Sharadox/sharadox-tool/blob/index/AGENTS.md
 - Commands: pnpm install, pnpm test:unit, pnpm build, pnpm lint, pnpm type-check, pnpm verify
 - License: Sharadox Open Source License (Licença de Código Aberto Sharadox) 0.3.0; LICENSE.md links the binding Portuguese text (source/license/portuguese.md) and the English translation (source/license/english.md)
+
+## What it does
+
+- Generic and unbranded. An event's title, notes, place and guests are end-to-end encrypted (an item of @sharadox/end-to-end-encryption-web-library's folder client); its schedule stays readable so reminders can be sent. Each calendar is a Folder with metadata { name, color, description }.
+- Events and calendars (import @sharadox/calendar-web-library/<module>): event-content (EventContent, eventContentSchema), event-schedule (EventSchedule, eventScheduleSchema, isInstant, isAllDayDate, isTimeZone), occurrence (Occurrence, occurrenceSchema), calendar-metadata (CalendarMetadata, calendarMetadataSchema).
+- Full API: README.md.
