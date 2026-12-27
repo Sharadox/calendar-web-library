@@ -123,7 +123,8 @@ function draftOf(form: FormState): EventDraft {
 
 /**
  * The event editor, in a dialog: Title, Place, Notes and Guests (end-to-end encrypted); All Day, Starts, Ends, Time
- * Zone, Repeat and Reminders (readable, so reminders can be sent: marked Not Encrypted with that reason); and its
+ * Zone, Repeat and Reminders (readable, so reminders can be sent: marked Not Encrypted with that reason, Reminders
+ * with its own: reminder emails show only the time); and its
  * Calendar. Every field carries its encryption badge (interface-web-library's `EncryptionBadge`, compact, beside it). Errors show as soon as a value is wrong; Save and
  * Delete show a spinner, then a notification. A repeating event asks This Event or All Events first.
  *
@@ -600,7 +601,7 @@ function EditorForm({
                     </Button>
                   </ButtonGroup>
                 </fieldset>,
-                reason,
+                say(CALENDAR_WORDS.protection.reminderReason, locale),
               )}
             </div>
           </Section>

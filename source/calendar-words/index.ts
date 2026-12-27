@@ -66,6 +66,10 @@ export const CALENDAR_WORDS = {
       en: "Event times stay readable so we can send your reminders.",
       pt: "As horas dos eventos ficam legíveis para lhe podermos enviar os lembretes.",
     },
+    reminderReason: {
+      en: "Reminder emails show only the time, never the event.",
+      pt: "Os emails de lembrete mostram só a hora, nunca o evento.",
+    },
     calendarReason: {
       en: "The server knows which calendar an event is in, never the calendar's name.",
       pt: "O servidor sabe em que calendário está um evento, nunca o nome do calendário.",
