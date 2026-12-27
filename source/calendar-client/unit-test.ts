@@ -207,3 +207,56 @@ test("leaves out calendars shared with it but not accepted yet", async () => {
   });
   expect(await client(friend).eventList({ from: "2027-01-01T00:00:00Z", to: "2027-02-01T00:00:00Z" })).toEqual([]);
 });
+
+test("names a pending calendar's sharer by the inviter, a member with Share who isn't the owner, with the inviter's fingerprint", async () => {
+  const server = createTestFolderServer();
+  const owner = await server.addAccount("owner");
+  const helper = await server.addAccount("helper");
+  const friend = await server.addAccount("friend");
+  const folders = (user: typeof owner) =>
+    createFolderClient({
+      address: "https://calendar.example",
+      token: user.token,
+      fetch: server.fetch,
+      identity: user.identity,
+    });
+  const calendarOf = (user: typeof owner) => createCalendarClient({ folderClient: folders(user), productId: "x" });
+  const shared = await calendarOf(owner).calendarCreate({ name: "Family", color: "#000", description: "" });
+  await folders(owner).memberAdd({
+    folderId: shared,
+    identifier: "helper",
+    permission: { write: true, delete: false, share: true },
+  });
+  await folders(helper).memberAccept({ folderId: shared });
+  const { fingerprint: friendFingerprint } = await folders(helper).memberAdd({
+    folderId: shared,
+    identifier: "friend",
+    permission: { write: false, delete: false, share: false },
+  });
+  expect(friendFingerprint).toBeTruthy();
+  const members = await folders(owner).memberList({ folderId: shared });
+  const helperFingerprint = members.find(({ identifier }) => identifier === "helper")!.fingerprint;
+  const ownerFingerprint = members.find(({ owner: isOwner }) => isOwner)!.fingerprint;
+  expect(helperFingerprint).not.toBe(ownerFingerprint);
+
+  const friendCalendar = calendarOf(friend);
+  const [pending] = await friendCalendar.calendarList();
+  expect(pending).toMatchObject({ id: shared, invitation: true, inviter: { fingerprint: helperFingerprint } });
+  expect(await friendCalendar.calendarSharerRead(pending!)).toEqual({
+    identifier: "helper",
+    fingerprint: helperFingerprint,
+  });
+  // Without memberId, the signing key finds the same member.
+  const byKey = { signingPublicKey: pending!.inviter.signingPublicKey, fingerprint: pending!.inviter.fingerprint };
+  expect(await friendCalendar.calendarSharerRead({ ...pending!, inviter: byKey })).toEqual({
+    identifier: "helper",
+    fingerprint: helperFingerprint,
+  });
+  // An inviter no member holds is refused, never shown as someone else.
+  await expect(
+    friendCalendar.calendarSharerRead({
+      ...pending!,
+      inviter: { signingPublicKey: "unknown", fingerprint: helperFingerprint },
+    }),
+  ).rejects.toThrow(TypeError);
+});

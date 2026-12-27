@@ -3,6 +3,7 @@ import type { CalendarMetadata } from "@sharadox/calendar-web-library/calendar-m
 import type { EventContent } from "@sharadox/calendar-web-library/event-content/type";
 import type { EventSchedule } from "@sharadox/calendar-web-library/event-schedule/type";
 import type { IcsSkip } from "@sharadox/calendar-web-library/ics-parse/type";
+import type { CalendarSharer } from "@sharadox/calendar-web-library/calendar-invitation-dialog/type";
 
 /**
  * What the calendar client needs of end-to-end-encryption-web-library's folder client: its folder and item actions,
@@ -21,6 +22,7 @@ export type CalendarFolderClient = Pick<
   | "itemMove"
   | "itemDelete"
   | "itemRestore"
+  | "memberList"
 >;
 
 /**
@@ -35,7 +37,10 @@ export type CalendarClientOptions = {
   pageSize?: number;
 };
 
-/** A calendar: a Folder whose metadata is a calendar's. */
+/**
+ * A calendar: a Folder whose metadata is a calendar's, with its `inviter` (folder-client's `FolderInviter`
+ * `{ signingPublicKey, fingerprint, memberId? }`: whoever signed this account's key to it, signature-checked).
+ */
 export type Calendar = Omit<Folder, "metadata"> & { metadata: CalendarMetadata };
 
 /** An event: its item's id and folder, its decrypted content, its readable schedule, whether it is in the trash. */
@@ -59,6 +64,12 @@ export type CalendarClient = {
   calendarCreate: (metadata: CalendarMetadata) => Promise<string>;
   calendarRename: (folderId: string, metadata: CalendarMetadata) => Promise<void>;
   calendarDelete: (folderId: string) => Promise<void>;
+  /**
+   * Who shared a calendar with this account, for `CalendarInvitationDialog`: the member who invited it (by the
+   * inviter's `memberId`, else by its signing key) with the inviter's own fingerprint, never the owner's. Throws a
+   * TypeError when no member holds the inviter's key.
+   */
+  calendarSharerRead: (calendar: Pick<Calendar, "id" | "inviter">) => Promise<CalendarSharer>;
   eventList: (input: { from: string; to: string; folderIds?: string[] }) => Promise<CalendarEventItem[]>;
   eventRead: (eventId: string) => Promise<CalendarEventItem>;
   eventCreate: (folderId: string, content: EventContent, schedule: EventSchedule) => Promise<string>;

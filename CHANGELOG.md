@@ -2,6 +2,10 @@
 
 What changed in each version of `@sharadox/calendar-web-library`, newest first.
 
+## 0.3.4
+
+The calendar client's calendarSharerRead(calendar) names who invited this account to a calendar (the member who signed its key, any member with Share, not only the owner) with the inviter's fingerprint; Calendar carries folder-client's inviter (end-to-end-encryption-web-library 0.2.0-development.14). The README no longer says to show the owner.
+
 ## 0.3.3
 
 One occurrence type: the views take the core's Occurrence, so listOccurrences' output goes straight in (the interface's ViewOccurrence is gone). ICS skip reasons are fixed identifiers (IcsSkipReason: unterminated, cancelled, missing-start, unknown-time-zone, unsupported-rule, duplicate, invalid; ICS_SKIP_REASONS), a UID repeated in a file is skipped as duplicate, and the import dialog translates every one. Accept Invitation opens CalendarInvitationDialog, which shows who shared the calendar and their fingerprint to compare before Accept (CalendarListItem.sharer; onAccept answers true once accepted). The week and day views can create events by keyboard: roving hour slots, the arrows, Home and End move, Enter or Space create an hour. The time zone field works fully by keyboard (Enter takes the first zone found without sending the form, Escape empties the search).

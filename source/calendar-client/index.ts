@@ -48,12 +48,15 @@ function touches(schedule: EventSchedule, from: string, to: string): boolean {
  * end-to-end encrypted); events are items whose content (`EventContent`) the folder client encrypts and whose
  * schedule (`EventSchedule`) goes beside it as `readable`, so the server can send reminders. Everything is checked
  * before it is sent. `eventList` reads each folder's items and keeps the events touching the range; `icsImport`
- * skips events whose UID is already in the folder; `icsExport` writes the folder's events (trash left out).
+ * skips events whose UID is already in the folder; `icsExport` writes the folder's events (trash left out);
+ * `calendarSharerRead` names who invited this account to a calendar, with the inviter's fingerprint.
  *
  * @example
  * const calendar = createCalendarClient({ folderClient, productId: "-//Example//Calendar//EN" });
  * const work = await calendar.calendarCreate({ name: "Work", color: "#3366ff", description: "" });
  * await calendar.eventCreate(work, content, schedule);
+ * const [pending] = (await calendar.calendarList()).filter(({ invitation }) => invitation);
+ * const sharer = await calendar.calendarSharerRead(pending); // { identifier, fingerprint }: the inviter's
  */
 export function createCalendarClient({
   folderClient,
@@ -96,6 +99,14 @@ export function createCalendarClient({
     calendarRename: async (folderId, metadata) =>
       folderClient.folderRename({ folderId, metadata: calendarMetadataSchema.parse(metadata) }),
     calendarDelete: (folderId) => folderClient.folderDelete({ folderId }),
+    calendarSharerRead: async ({ id, inviter }) => {
+      const members = await folderClient.memberList({ folderId: id });
+      const member =
+        members.find((entry) => entry.id === inviter.memberId) ??
+        members.find((entry) => entry.signingPublicKey === inviter.signingPublicKey);
+      if (!member) throw new TypeError(`no member of calendar ${id} holds its inviter's key`);
+      return { identifier: member.identifier, fingerprint: inviter.fingerprint };
+    },
     eventList: async ({ from, to, folderIds }) => {
       const folders = folderIds ?? (await calendarList()).filter(({ invitation }) => !invitation).map(({ id }) => id);
       const events = (await Promise.all(folders.map(folderEvents))).flat();
