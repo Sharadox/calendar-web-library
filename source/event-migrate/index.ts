@@ -12,7 +12,7 @@ import type { EventMigrationOptions } from "@sharadox/calendar-web-library/event
  *
  * @example
  * await migrateFolder(database, { schema: "calendar" });
- * await migrateEvent(database, { schema: "calendar" }); // ["0001-event"], or [] when up to date
+ * await migrateEvent(database, { schema: "calendar" }); // ["0001-event", "0002-event-reminder-delivery"], or [] when up to date
  */
 export async function migrateEvent<Schema>(
   database: Kysely<Schema>,

@@ -5,11 +5,18 @@ import {
   EVENT_TABLES,
 } from "@sharadox/calendar-web-library/event-migration";
 
-test("makes one migration of the events' tables, beside the folders' item table", () => {
-  const [migration, ...rest] = createEventMigrations({ schema: "calendar" });
+test("makes the migrations of the events' tables, beside the folders' item table", () => {
+  const [migration, delivery, ...rest] = createEventMigrations({ schema: "calendar" });
   expect(rest).toEqual([]);
+  expect(delivery!.name).toBe("0002-event-reminder-delivery");
+  expect(delivery!.sql).toContain("create table event_reminder_delivery (");
+  expect(delivery!.sql).toContain("account_id uuid not null references account.account (id) on delete cascade");
+  expect(delivery!.sql).toContain("references event_reminder (id) on delete cascade");
+  expect(createEventMigrations({ schema: "calendar", accountTable: "people.person" })[1]!.sql).toContain(
+    "references people.person (id) on delete cascade",
+  );
   expect(migration!.name).toBe("0001-event");
-  for (const table of EVENT_TABLES) expect(migration!.sql).toContain(`create table ${table} (`);
+  for (const table of EVENT_TABLES) expect(`${migration!.sql}${delivery!.sql}`).toContain(`create table ${table} (`);
   expect(migration!.sql).toContain("references account.application_account (id)");
   expect(migration!.sql).toContain("references item (id) on delete cascade");
   expect(EVENT_MIGRATION_TABLE).toBe("event_migration");
@@ -21,4 +28,5 @@ test("makes one migration of the events' tables, beside the folders' item table"
 test("refuses a schema or an actor table that isn't a plain name", () => {
   expect(() => createEventMigrations({ schema: "calendar; drop" })).toThrow();
   expect(() => createEventMigrations({ schema: "calendar", actorTable: "x y" })).toThrow();
+  expect(() => createEventMigrations({ schema: "calendar", accountTable: "x y" })).toThrow();
 });

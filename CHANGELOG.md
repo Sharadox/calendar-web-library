@@ -2,6 +2,14 @@
 
 What changed in each version of `@sharadox/calendar-web-library`, newest first.
 
+## 0.4.1
+
+Uses encrypted-folder-web-library 0.4.0-development.27 (its maintenance-answer, for the products' one daily maintenance route).
+
+## 0.4.0
+
+Records each member's reminder delivery (event_reminder_delivery, markReminderDelivered, listReminderDeliveries), so a retry after a failure part way through the members sends only to those still waiting.
+
 ## 0.3.9
 
 A folder that isn't a calendar (another product's, like a Credentials vault, owned or a pending invitation) is never treated as one: calendarList leaves it out as before, and eventList with its id in folderIds or icsExport on it is now refused with a TypeError instead of reading its items as events.

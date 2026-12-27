@@ -11,7 +11,10 @@ test(
     const memory = await createTestFolderDatabase({ schema: "calendar" });
     try {
       await sql`select set_config('search_path', 'public', false)`.execute(memory.database);
-      expect(await migrateEvent(memory.database, { schema: "calendar" })).toEqual(["0001-event"]);
+      expect(await migrateEvent(memory.database, { schema: "calendar" })).toEqual([
+        "0001-event",
+        "0002-event-reminder-delivery",
+      ]);
       expect(await migrateEvent(memory.database, { schema: "calendar" })).toEqual([]);
       const { rows } = await sql<{ table_name: string }>`select table_name from information_schema.tables
       where table_schema = 'calendar' and table_name like 'event%' order by table_name`.execute(memory.database);

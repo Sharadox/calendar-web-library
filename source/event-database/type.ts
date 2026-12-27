@@ -23,6 +23,7 @@ export interface EventDatabase {
   event_recurrence_exclusion: Row<{ item_id: string; excluded_at: Date }>;
   event_reminder: Row<{ item_id: string; offset_seconds: number }>;
   event_reminder_sent: Row<{ event_reminder_id: string; occurrence_starts_at: Date }>;
+  event_reminder_delivery: Row<{ event_reminder_id: string; occurrence_starts_at: Date; account_id: string }>;
   item: Row<{ folder_id: string }>;
   item_deleted: Row<{ item_id: string }>;
   folder_member: Row<{ folder_id: string }>;
