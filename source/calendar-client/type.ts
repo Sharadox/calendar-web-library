@@ -47,7 +47,10 @@ export type CalendarEventItem = {
   deleted: boolean;
 };
 
-/** What an ICS import did: the events it made, how many it found already there by UID, what it skipped. */
+/**
+ * What an ICS import did: the events it made, how many it found already in the calendar by UID, and what
+ * `parseIcs` skipped, each with its `IcsSkipReason` identifier (`duplicate` for a UID repeated in the file).
+ */
 export type IcsImportResult = { created: string[]; duplicates: number; skipped: IcsSkip[] };
 
 /** The calendar client: calendars and events over the folder API, encrypted and checked inside. */

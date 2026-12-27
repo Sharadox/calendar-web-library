@@ -18,7 +18,7 @@ const REASONS = CALENDAR_WORDS.import.reason;
 /**
  * Importing a calendar file: choose an .ics file (checked at once), pick the calendar it goes into, Import (a
  * spinner, then a notification), then the summary: how many events were imported, and those skipped with their
- * line and why.
+ * line and why (each `IcsSkipReason` translated, never shown raw).
  *
  * @example
  * <CalendarImportDialog open locale="en" calendars={calendars} onImport={importFile} onClose={close} />
@@ -58,8 +58,6 @@ function ImportForm({ open, locale, calendars, defaultCalendarId, onImport, onCl
     notify(words.imported[locale](answer.imported), "success");
     setSummary(answer);
   };
-  const reasonText = (reason: string) =>
-    reason in REASONS ? say(REASONS[reason as keyof typeof REASONS], locale) : reason;
 
   return (
     <Dialog open={open} onClose={onClose} title={say(words.title, locale)} closeLabel={say(common.close, locale)}>
@@ -73,7 +71,7 @@ function ImportForm({ open, locale, calendars, defaultCalendarId, onImport, onCl
                   <p className={styles.sentence}>{words.skipped[locale](summary.skipped.length)}</p>
                   <ul className={styles.skipped}>
                     {summary.skipped.map((skip, index) => (
-                      <li key={index}>{`${words.line[locale](skip.line)}: ${reasonText(skip.reason)}`}</li>
+                      <li key={index}>{`${words.line[locale](skip.line)}: ${say(REASONS[skip.reason], locale)}`}</li>
                     ))}
                   </ul>
                 </>

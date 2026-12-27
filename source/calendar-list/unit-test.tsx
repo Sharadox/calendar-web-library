@@ -1,9 +1,17 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, beforeAll, expect, test, vi } from "vitest";
 import { ToastProvider } from "@sharadox/interface-web-library/toast";
 import { CalendarList } from "@sharadox/calendar-web-library/calendar-list";
 import type { CalendarListProperties } from "@sharadox/calendar-web-library/calendar-list/type";
 
+beforeAll(() => {
+  HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
+    this.setAttribute("open", "");
+  };
+  HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) {
+    this.removeAttribute("open");
+  };
+});
 afterEach(cleanup);
 
 const list = (overrides: Partial<CalendarListProperties> = {}) => {
@@ -18,6 +26,7 @@ const list = (overrides: Partial<CalendarListProperties> = {}) => {
         color: "#2e7d32",
         visible: true,
         pending: true,
+        sharer: { identifier: "ana", name: "Ana", fingerprint: "3F2A 91C0 0B1D 77E4 A0A0 1234 BEEF 0042" },
         canShare: false,
         canDelete: false,
       },
@@ -29,7 +38,7 @@ const list = (overrides: Partial<CalendarListProperties> = {}) => {
     onShare: vi.fn(),
     onExport: vi.fn(),
     onDelete: vi.fn(),
-    onAccept: vi.fn(),
+    onAccept: vi.fn(async () => true),
     ...overrides,
   };
   render(
@@ -78,8 +87,33 @@ test("each calendar's menu offers only what this account may do", () => {
   expect(menu("Work")).toEqual(["Rename", "Color", "Share", "Export"]);
   fireEvent.keyDown(document.activeElement!, { key: "Escape" });
   expect(menu("Family")).toEqual(["Accept Invitation", "Export"]);
+});
+
+test("Accept Invitation first shows who shared the calendar and their fingerprint, then accepts", async () => {
+  const properties = list();
+  menu("Family");
   fireEvent.click(screen.getByRole("menuitem", { name: "Accept Invitation" }));
+  expect(properties.onAccept).not.toHaveBeenCalled();
+  const dialog = screen.getByRole("dialog", { name: "Accept Family" });
+  expect(dialog.hasAttribute("open")).toBe(true);
+  expect(within(dialog).getByText("Ana")).toBeTruthy();
+  expect(within(dialog).getByRole("group", { name: "Fingerprint of Ana" }).textContent).toContain("BEEF");
+  fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+  expect(document.querySelector("dialog[open]:not([data-closing])")).toBeNull();
+  menu("Family");
+  fireEvent.click(screen.getByRole("menuitem", { name: "Accept Invitation" }));
+  await act(async () => {
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Accept" }));
+  });
   expect(properties.onAccept).toHaveBeenCalledWith("family");
+  expect(document.querySelector("dialog[open]:not([data-closing])")).toBeNull();
+});
+
+test("a pending calendar whose sharer isn't read yet waits for it in the dialog", () => {
+  list({ calendars: [{ id: "family", name: "Family", color: "#2e7d32", visible: true, pending: true }] });
+  menu("Family");
+  fireEvent.click(screen.getByRole("menuitem", { name: "Accept Invitation" }));
+  expect(screen.getByLabelText("Reading who shared it…")).toBeTruthy();
 });
 
 test("a box flips at once, and flips back with a notification when the change fails", async () => {

@@ -2,6 +2,10 @@
 
 What changed in each version of `@sharadox/calendar-web-library`, newest first.
 
+## 0.3.3
+
+One occurrence type: the views take the core's Occurrence, so listOccurrences' output goes straight in (the interface's ViewOccurrence is gone). ICS skip reasons are fixed identifiers (IcsSkipReason: unterminated, cancelled, missing-start, unknown-time-zone, unsupported-rule, duplicate, invalid; ICS_SKIP_REASONS), a UID repeated in a file is skipped as duplicate, and the import dialog translates every one. Accept Invitation opens CalendarInvitationDialog, which shows who shared the calendar and their fingerprint to compare before Accept (CalendarListItem.sharer; onAccept answers true once accepted). The week and day views can create events by keyboard: roving hour slots, the arrows, Home and End move, Enter or Space create an hour. The time zone field works fully by keyboard (Enter takes the first zone found without sending the form, Escape empties the search).
+
 ## 0.3.2
 
 The calendar's side panel, its add, edit and delete dialogs, sharing with fingerprints and permissions, ICS import with its summary and the locked state; every field now carries interface-web-library's EncryptionBadge.

@@ -1,4 +1,5 @@
 import type { CalendarLocale } from "@sharadox/calendar-web-library/calendar-words/type";
+import type { CalendarSharer } from "@sharadox/calendar-web-library/calendar-invitation-dialog/type";
 
 /** A calendar in the side panel. */
 export interface CalendarListItem {
@@ -12,6 +13,11 @@ export interface CalendarListItem {
   shared?: boolean;
   /** Shared with this account and not accepted yet. */
   pending?: boolean;
+  /**
+   * For a pending calendar: who shared it, with their fingerprint, shown before Accept (folder-client's
+   * `memberList`); left out or null while it is read.
+   */
+  sharer?: CalendarSharer | null;
   /** What this account may do with it (true unless told): Rename, Color and Share need `share`; Delete needs `delete`. */
   canShare?: boolean;
   canDelete?: boolean;
@@ -28,7 +34,10 @@ export interface CalendarListProperties {
   onShare: (id: string) => void;
   onExport: (id: string) => void;
   onDelete: (id: string) => void;
-  /** Accept Invitation, for a pending calendar (left out: no such action). */
-  onAccept?: (id: string) => void;
+  /**
+   * Accepts a pending calendar's invitation, once the person has seen who shared it and their fingerprint in the
+   * dialog Accept Invitation opens: true once accepted, false to stay (left out: no such action).
+   */
+  onAccept?: (id: string) => Promise<boolean>;
   className?: string;
 }

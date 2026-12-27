@@ -1,4 +1,4 @@
-import type { ViewOccurrence } from "@sharadox/calendar-web-library/occurrence-layout/type";
+import type { Occurrence } from "@sharadox/calendar-web-library/occurrence/type";
 import type { CalendarLocale } from "@sharadox/calendar-web-library/calendar-words/type";
 
 export interface AgendaViewProperties {
@@ -12,7 +12,7 @@ export interface AgendaViewProperties {
   /** How many days are listed (the agenda's 30 unless told). */
   days?: number;
   /** The period's occurrences, already expanded. */
-  occurrences: readonly ViewOccurrence[];
-  onOccurrenceSelect?: (occurrence: ViewOccurrence) => void;
+  occurrences: readonly Occurrence[];
+  onOccurrenceSelect?: (occurrence: Occurrence) => void;
   className?: string;
 }

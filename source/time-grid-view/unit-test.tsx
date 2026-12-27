@@ -2,14 +2,14 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { afterEach, expect, test, vi } from "vitest";
 import { TimeGridView } from "@sharadox/calendar-web-library/time-grid-view";
 import type { TimeGridViewProperties } from "@sharadox/calendar-web-library/time-grid-view/type";
-import type { ViewOccurrence } from "@sharadox/calendar-web-library/occurrence-layout/type";
+import type { Occurrence } from "@sharadox/calendar-web-library/occurrence/type";
 
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
 });
 
-const occurrence = (overrides: Partial<ViewOccurrence>): ViewOccurrence => ({
+const occurrence = (overrides: Partial<Occurrence>): Occurrence => ({
   eventId: "event",
   folderId: "folder",
   start: "2027-07-05T08:00:00Z",
@@ -198,4 +198,69 @@ test("opens scrolled to the working hours", () => {
   grid({ scrollHour: 12 });
   const area = screen.getByTestId("time-scroll");
   expect(area.scrollTop).toBeGreaterThanOrEqual(0);
+});
+
+test("by keyboard: one hour slot is in the tab order, the arrows, Home and End move it, Enter or Space create an hour", () => {
+  const { onCreate } = grid({ scrollHour: 9 });
+  const slot = (name: string) => screen.getByRole("button", { name });
+  const first = slot("Tuesday, July 6, 2027, 9 AM. Press Enter or Space to create an hour-long event.");
+  // Today's opening hour is the one in the tab order; every other slot waits for the arrows.
+  expect(first.tabIndex).toBe(0);
+  expect(slot("Monday, July 5, 2027, 9 AM. Press Enter or Space to create an hour-long event.").tabIndex).toBe(-1);
+  first.focus();
+  fireEvent.keyDown(first, { key: "ArrowDown" });
+  const ten = slot("Tuesday, July 6, 2027, 10 AM. Press Enter or Space to create an hour-long event.");
+  expect(document.activeElement).toBe(ten);
+  expect(ten.tabIndex).toBe(0);
+  expect(first.tabIndex).toBe(-1);
+  fireEvent.keyDown(ten, { key: "ArrowLeft" });
+  const monday = slot("Monday, July 5, 2027, 10 AM. Press Enter or Space to create an hour-long event.");
+  expect(document.activeElement).toBe(monday);
+  // The first day and the first hour hold the keyboard at their edges.
+  fireEvent.keyDown(monday, { key: "ArrowLeft" });
+  expect(document.activeElement).toBe(monday);
+  fireEvent.keyDown(monday, { key: "ArrowUp" });
+  fireEvent.keyDown(document.activeElement!, { key: "Home" });
+  const midnight = slot("Monday, July 5, 2027, 12 AM. Press Enter or Space to create an hour-long event.");
+  expect(document.activeElement).toBe(midnight);
+  fireEvent.keyDown(midnight, { key: "ArrowUp" });
+  expect(document.activeElement).toBe(midnight);
+  fireEvent.keyDown(midnight, { key: "Enter" });
+  expect(onCreate).toHaveBeenLastCalledWith({
+    start: "2027-07-04T23:00:00.000Z",
+    end: "2027-07-05T00:00:00.000Z",
+    allDay: false,
+  });
+  fireEvent.keyDown(midnight, { key: "End" });
+  const late = slot("Monday, July 5, 2027, 11 PM. Press Enter or Space to create an hour-long event.");
+  fireEvent.keyDown(late, { key: "ArrowDown" });
+  fireEvent.keyDown(late, { key: "ArrowRight" });
+  fireEvent.keyDown(document.activeElement!, { key: "ArrowRight" });
+  const lastDay = slot("Tuesday, July 6, 2027, 11 PM. Press Enter or Space to create an hour-long event.");
+  expect(document.activeElement).toBe(lastDay);
+  fireEvent.keyDown(lastDay, { key: " " });
+  expect(onCreate).toHaveBeenLastCalledWith({
+    start: "2027-07-06T22:00:00.000Z",
+    end: "2027-07-06T23:00:00.000Z",
+    allDay: false,
+  });
+  // Other keys pass by.
+  fireEvent.keyDown(lastDay, { key: "a" });
+  expect(onCreate).toHaveBeenCalledTimes(2);
+});
+
+test("by keyboard, a week without today starts on its first day, and so do the next days shown; without onCreate there are no slots", () => {
+  const { view, ...properties } = grid({ today: "2027-08-01" });
+  const named = (name: string) =>
+    screen.getByRole("button", { name: `${name}. Press Enter or Space to create an hour-long event.` });
+  expect(named("Monday, July 5, 2027, 7 AM").tabIndex).toBe(0);
+  fireEvent.keyDown(named("Monday, July 5, 2027, 7 AM"), { key: "ArrowDown" });
+  view.rerender(<TimeGridView {...properties} days={["2027-07-12", "2027-07-13"]} />);
+  expect(named("Monday, July 12, 2027, 8 AM").tabIndex).toBe(0);
+  expect(screen.getByRole("group", { name: "Tuesday, July 13, 2027" }).querySelectorAll('[tabindex="0"]')).toHaveLength(
+    0,
+  );
+  cleanup();
+  grid({ onCreate: undefined });
+  expect(screen.queryByRole("button", { name: /Press Enter/ })).toBeNull();
 });
