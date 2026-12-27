@@ -79,6 +79,13 @@ export function createCalendarClient({
       ...(options.default ? { default: true } : {}),
     });
 
+  /** The calendar with this id among `calendars`; a folder that isn't one of this account's calendars is refused. */
+  const calendarFind = (calendars: Calendar[], folderId: string): Calendar => {
+    const calendar = calendars.find(({ id }) => id === folderId);
+    if (!calendar) throw new TypeError(`folder ${folderId} isn't a calendar`);
+    return calendar;
+  };
+
   const defaultRead = async (): Promise<Calendar | undefined> =>
     (await calendarList()).find((calendar) => calendar.default);
 
@@ -133,7 +140,9 @@ export function createCalendarClient({
       return { identifier: member.identifier, fingerprint: inviter.fingerprint };
     },
     eventList: async ({ from, to, folderIds }) => {
-      const folders = folderIds ?? (await calendarList()).filter(({ invitation }) => !invitation).map(({ id }) => id);
+      const folders = folderIds
+        ? await calendarList().then((calendars) => folderIds.map((folderId) => calendarFind(calendars, folderId).id))
+        : (await calendarList()).filter(({ invitation }) => !invitation).map(({ id }) => id);
       const events = (await Promise.all(folders.map(folderEvents))).flat();
       return events.filter(({ schedule }) => touches(schedule, from, to));
     },
@@ -168,11 +177,11 @@ export function createCalendarClient({
       return { created, duplicates, skipped };
     },
     icsExport: async (folderId) => {
-      const calendar = (await calendarList()).find(({ id }) => id === folderId);
+      const calendar = calendarFind(await calendarList(), folderId);
       const events = await folderEvents(folderId);
       return formatIcs(
         events.map(({ id, content, schedule }) => ({ id, content, schedule })),
-        { productId, name: calendar?.metadata.name },
+        { productId, name: calendar.metadata.name },
       );
     },
   };
