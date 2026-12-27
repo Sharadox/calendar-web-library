@@ -1,0 +1,44 @@
+@use "style/calendar" as *;
+
+:where(.toolbar) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+}
+:where(.title) {
+  flex: 1 1 100%;
+  min-width: 0;
+  margin: 0;
+  font-family: $display;
+  font-size: 20px;
+  line-height: 1.3;
+  text-align: start;
+}
+:where(.moves) {
+  flex: 0 0 auto;
+}
+:where(.square) {
+  padding: 0;
+  aspect-ratio: 1;
+}
+:where(.hidden) {
+  @include visually-hidden;
+}
+:where(.views) {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+:where(.create) {
+  flex: 0 0 auto;
+  margin-inline-start: auto;
+}
+
+@media (min-width: 900px) {
+  :where(.title) {
+    flex: 1 1 auto;
+  }
+}

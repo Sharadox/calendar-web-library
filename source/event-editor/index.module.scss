@@ -1,0 +1,130 @@
+@use "style/calendar" as *;
+
+:where(.form) {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 24px;
+  width: 100%;
+  min-width: 0;
+}
+:where(.fields) {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 16px;
+}
+// A field and its protection: side by side while they fit, the protection under the field when they don't.
+:where(.field) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px 12px;
+  min-width: 0;
+}
+:where(.control) {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+:where(.protection) {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  justify-content: flex-start;
+  min-width: 0;
+}
+:where(.list) {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+:where(.legend) {
+  margin-bottom: 8px;
+  padding: 0;
+  color: $soft;
+  font-size: $label-size;
+}
+:where(.adding) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: flex-start;
+  gap: 8px;
+  min-width: 0;
+  > :first-child {
+    flex: 1 1 200px;
+    min-width: 0;
+  }
+}
+:where(.items) {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+:where(.item) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 1px solid $line;
+  border-radius: $small-radius;
+}
+:where(.guest) {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+}
+:where(.name) {
+  font-weight: 600;
+}
+:where(.email) {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  color: $soft;
+}
+:where(.custom) {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+:where(.days) {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+:where(.dayChoices) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+:where(.error) {
+  display: block;
+  margin-top: 6px;
+  color: $danger;
+  font-size: 13px;
+}
+:where(.sentence) {
+  margin: 0;
+  color: $soft;
+  text-align: start;
+}
+:where(.scope) {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+:where(.buttons) {
+  justify-content: flex-end;
+}
