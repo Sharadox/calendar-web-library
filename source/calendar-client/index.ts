@@ -11,6 +11,7 @@ import type {
   CalendarClientOptions,
   CalendarEventItem,
 } from "@sharadox/calendar-web-library/calendar-client/type";
+import { FolderApiError } from "@sharadox/end-to-end-encryption-web-library/folder-api-error";
 import type { Item } from "@sharadox/end-to-end-encryption-web-library/folder-client/type";
 
 const DAY = 86_400_000;
@@ -49,10 +50,12 @@ function touches(schedule: EventSchedule, from: string, to: string): boolean {
  * schedule (`EventSchedule`) goes beside it as `readable`, so the server can send reminders. Everything is checked
  * before it is sent. `eventList` reads each folder's items and keeps the events touching the range; `icsImport`
  * skips events whose UID is already in the folder; `icsExport` writes the folder's events (trash left out);
+ * `calendarPersonalEnsure` gives the account's default calendar, made once however many tabs ask at the same time;
  * `calendarSharerRead` names who invited this account to a calendar, with the inviter's fingerprint.
  *
  * @example
  * const calendar = createCalendarClient({ folderClient, productId: "-//Example//Calendar//EN" });
+ * const personal = await calendar.calendarPersonalEnsure({ metadata: { name: "Personal", color: "#3366ff", description: "" } });
  * const work = await calendar.calendarCreate({ name: "Work", color: "#3366ff", description: "" });
  * await calendar.eventCreate(work, content, schedule);
  * const [pending] = (await calendar.calendarList()).filter(({ invitation }) => invitation);
@@ -69,6 +72,15 @@ export function createCalendarClient({
       const metadata = calendarMetadataSchema.safeParse(folder.metadata);
       return metadata.success ? [{ ...folder, metadata: metadata.data }] : [];
     });
+
+  const calendarCreate: CalendarClient["calendarCreate"] = async (metadata, options = {}) =>
+    folderClient.folderCreate({
+      metadata: calendarMetadataSchema.parse(metadata),
+      ...(options.default ? { default: true } : {}),
+    });
+
+  const defaultRead = async (): Promise<Calendar | undefined> =>
+    (await calendarList()).find((calendar) => calendar.default);
 
   const folderEvents = async (folderId: string): Promise<CalendarEventItem[]> => {
     const events: CalendarEventItem[] = [];
@@ -95,7 +107,20 @@ export function createCalendarClient({
 
   return {
     calendarList,
-    calendarCreate: async (metadata) => folderClient.folderCreate({ metadata: calendarMetadataSchema.parse(metadata) }),
+    calendarCreate,
+    calendarPersonalEnsure: async ({ metadata }) => {
+      const checked = calendarMetadataSchema.parse(metadata);
+      const found = await defaultRead();
+      if (found) return found;
+      try {
+        await calendarCreate(checked, { default: true });
+      } catch (error) {
+        if (!(error instanceof FolderApiError) || error.reason !== "default-exists") throw error;
+      }
+      const ensured = await defaultRead();
+      if (!ensured) throw new TypeError("the account's default folder isn't a calendar");
+      return ensured;
+    },
     calendarRename: async (folderId, metadata) =>
       folderClient.folderRename({ folderId, metadata: calendarMetadataSchema.parse(metadata) }),
     calendarDelete: (folderId) => folderClient.folderDelete({ folderId }),

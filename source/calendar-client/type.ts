@@ -38,10 +38,14 @@ export type CalendarClientOptions = {
 };
 
 /**
- * A calendar: a Folder whose metadata is a calendar's, with its `inviter` (folder-client's `FolderInviter`
+ * A calendar: a Folder whose metadata is a calendar's, with `default` (true only on the caller's own default
+ * calendar) and its `inviter` (folder-client's `FolderInviter`
  * `{ signingPublicKey, fingerprint, memberId? }`: whoever signed this account's key to it, signature-checked).
  */
 export type Calendar = Omit<Folder, "metadata"> & { metadata: CalendarMetadata };
+
+/** What `calendarCreate` takes besides the metadata: whether the calendar is the account's default. */
+export type CalendarCreateOptions = { default?: boolean };
 
 /** An event: its item's id and folder, its decrypted content, its readable schedule, whether it is in the trash. */
 export type CalendarEventItem = {
@@ -61,7 +65,17 @@ export type IcsImportResult = { created: string[]; duplicates: number; skipped: 
 /** The calendar client: calendars and events over the folder API, encrypted and checked inside. */
 export type CalendarClient = {
   calendarList: () => Promise<Calendar[]>;
-  calendarCreate: (metadata: CalendarMetadata) => Promise<string>;
+  /**
+   * Makes a calendar; with `default: true` it becomes the account's default (at most one: another is refused with a
+   * `FolderApiError` of status 409 and reason `default-exists`).
+   */
+  calendarCreate: (metadata: CalendarMetadata, options?: CalendarCreateOptions) => Promise<string>;
+  /**
+   * The account's default calendar ("Personal"), made with `metadata` when it has none yet: once, even when several
+   * tabs or devices ask at the same time (the one that loses the race reads the one there is). Throws any other
+   * refusal, and a TypeError when the default folder isn't a calendar.
+   */
+  calendarPersonalEnsure: (input: { metadata: CalendarMetadata }) => Promise<Calendar>;
   calendarRename: (folderId: string, metadata: CalendarMetadata) => Promise<void>;
   calendarDelete: (folderId: string) => Promise<void>;
   /**

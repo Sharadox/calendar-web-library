@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import { createFolderClient } from "@sharadox/end-to-end-encryption-web-library/folder-client";
+import { FolderApiError } from "@sharadox/end-to-end-encryption-web-library/folder-api-error";
 import { createTestFolderServer } from "@sharadox/end-to-end-encryption-web-library/test-folder-server";
 import { createCalendarClient } from "@sharadox/calendar-web-library/calendar-client";
 import { formatIcs } from "@sharadox/calendar-web-library/ics-format";
@@ -259,4 +260,77 @@ test("names a pending calendar's sharer by the inviter, a member with Share who 
       inviter: { signingPublicKey: "unknown", fingerprint: helperFingerprint },
     }),
   ).rejects.toThrow(TypeError);
+});
+
+const personal = { name: "Personal", color: "#3366ff", description: "" };
+
+test("creates a calendar as the account's default, or not, and marks the default in the list", async () => {
+  const { calendar } = await setUp();
+  const work = await calendar.calendarCreate({ name: "Work", color: "#000000", description: "" });
+  const home = await calendar.calendarCreate(personal, { default: true });
+  const list = await calendar.calendarList();
+  expect(list.find(({ id }) => id === work)!.default).toBe(false);
+  expect(list.find(({ id }) => id === home)!.default).toBe(true);
+  await expect(calendar.calendarCreate(personal, { default: true })).rejects.toMatchObject({
+    status: 409,
+    reason: "default-exists",
+  });
+});
+
+test("ensures the Personal calendar: the first call creates it as the default, the next returns the same", async () => {
+  const { calendar } = await setUp();
+  await calendar.calendarCreate({ name: "Work", color: "#000000", description: "" });
+  const first = await calendar.calendarPersonalEnsure({ metadata: personal });
+  expect(first).toEqual(expect.objectContaining({ metadata: personal, default: true, owner: true }));
+  const second = await calendar.calendarPersonalEnsure({ metadata: { ...personal, name: "Other" } });
+  expect(second.id).toBe(first.id);
+  expect(second.metadata).toEqual(personal);
+  expect(await calendar.calendarList()).toHaveLength(2);
+});
+
+test("ensures the Personal calendar once when two tabs ask at the same time", async () => {
+  const { calendar, folderClient } = await setUp();
+  const [one, two] = await Promise.all([
+    calendar.calendarPersonalEnsure({ metadata: personal }),
+    calendar.calendarPersonalEnsure({ metadata: personal }),
+  ]);
+  expect(one.id).toBe(two.id);
+  expect(await folderClient.folderList()).toHaveLength(1);
+});
+
+test("ensures the Personal calendar after losing the race to another tab, reading the default that tab made", async () => {
+  const { folderClient } = await setUp();
+  const made = await folderClient.folderCreate({ metadata: personal, default: true });
+  let reads = 0;
+  // This tab read the list before the other tab's default was there.
+  const folderList = async () => (reads++ === 0 ? [] : folderClient.folderList());
+  const calendar = createCalendarClient({
+    folderClient: { ...folderClient, folderList },
+    productId: "-//Example//Calendar//EN",
+  });
+  expect((await calendar.calendarPersonalEnsure({ metadata: personal })).id).toBe(made);
+  expect(await folderClient.folderList()).toHaveLength(1);
+});
+
+test("rethrows any other refusal while ensuring the Personal calendar, and refuses a default that isn't a calendar", async () => {
+  const { folderClient, calendar } = await setUp();
+  const refused = createCalendarClient({
+    folderClient: {
+      ...folderClient,
+      folderCreate: () => Promise.reject(new FolderApiError(409, "conflict")),
+    },
+    productId: "-//Example//Calendar//EN",
+  });
+  await expect(refused.calendarPersonalEnsure({ metadata: personal })).rejects.toMatchObject({ reason: "conflict" });
+  const broken = createCalendarClient({
+    folderClient: { ...folderClient, folderCreate: () => Promise.reject(new Error("offline")) },
+    productId: "-//Example//Calendar//EN",
+  });
+  await expect(broken.calendarPersonalEnsure({ metadata: personal })).rejects.toThrow("offline");
+  await expect(calendar.calendarPersonalEnsure({ metadata: { ...personal, name: "" } })).rejects.toThrow();
+  await folderClient.folderCreate({ metadata: { name: "Not a calendar" }, default: true });
+  await expect(calendar.calendarPersonalEnsure({ metadata: personal })).rejects.toThrow(
+    "the account's default folder isn't a calendar",
+  );
+  expect(await folderClient.folderList()).toHaveLength(1);
 });
