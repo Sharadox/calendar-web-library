@@ -1,0 +1,32 @@
+import type { ColumnType, Generated } from "kysely";
+
+/** The four audit columns every table has, filled by the audit trigger. */
+interface Audit {
+  created_at: Generated<Date>;
+  created_by: ColumnType<string | null, string | undefined, never>;
+  last_updated_at: ColumnType<Date | null, never, never>;
+  last_updated_by: ColumnType<string | null, never, never>;
+}
+
+/** A row linking one thing, with an id the database makes. */
+type Row<Columns> = Audit & { id: Generated<string> } & Columns;
+
+/**
+ * The calendar's readable tables (from `createEventMigrations`), and the folder tables it reads (from
+ * encrypted-folder-web-library), as Kysely sees them in the product's schema, first in the search path.
+ */
+export interface EventDatabase {
+  event_time: Row<{ item_id: string; starts_at: Date; ends_at: Date; time_zone: string }>;
+  event_all_day: Row<{ item_id: string }>;
+  event_recurrence: Row<{ item_id: string; rule: string }>;
+  event_recurrence_end: Row<{ item_id: string; ends_at: Date }>;
+  event_recurrence_exclusion: Row<{ item_id: string; excluded_at: Date }>;
+  event_reminder: Row<{ item_id: string; offset_seconds: number }>;
+  event_reminder_sent: Row<{ event_reminder_id: string; occurrence_starts_at: Date }>;
+  item: Row<{ folder_id: string }>;
+  item_deleted: Row<{ item_id: string }>;
+  folder_member: Row<{ folder_id: string }>;
+  folder_member_account: Row<{ folder_member_id: string; account_id: string }>;
+  folder_member_invitation: Row<{ folder_member_id: string }>;
+  folder_member_former: Row<{ folder_member_id: string }>;
+}
