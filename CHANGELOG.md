@@ -6,6 +6,8 @@ What changed in each version of `@sharadox/calendar-web-library`, newest first.
 
 The calendar's interface pieces: the toolbar, the month, week, day and agenda views, and the event editor (repeat presets as RRULE values, reminders, guests, time zones, each field marked with its protection).
 
+The event's types and schemas: EventContent (encrypted), EventSchedule (readable), Occurrence and the calendar's metadata.
+
 ## 0.1.0
 
 Started from the Sharadox library template: the scaffold, its license and the branch flow.

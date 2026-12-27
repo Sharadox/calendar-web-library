@@ -74,7 +74,8 @@
     "@sharadox/icon-web-library": "^0.9.1",
     "@sharadox/interface-web-library": "^0.6.5",
     "@sharadox/time-web-library": "^0.5.1",
-    "@sharadox/web-library": "^0.11.1"
+    "@sharadox/web-library": "^0.11.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@sharadox/es-lint-configuration-web-library": "^0.1.3",

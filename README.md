@@ -2,26 +2,73 @@
 
 End-to-end encrypted calendars: events, recurrence (RFC 5545), time zones, reminders, ICS import and export, and the calendar's views and editor.
 
-Built from `template-web-library`: TypeScript in `source/`, one thing per folder, imports by package name, versions from 0.1.0, released by tagging `v<version>` on `index`.
+An event's title, notes, place and guests are its item's content, end-to-end encrypted by
+[`@sharadox/end-to-end-encryption-web-library`](https://github.com/Sharadox/end-to-end-encryption-web-library)'s
+folder client. Its schedule (times, time zone, all-day, recurrence rule, exclusions, reminders) stays readable to the
+server, so reminders can be sent: an interface marks it Not Encrypted. Each calendar is a Folder, whose encrypted
+metadata is `{ name, color, description }`. Generic and unbranded: any product can use it.
 
 ## Install
 
 ```sh
-pnpm add @sharadox/calendar-web-library @sharadox/interface-web-library
+pnpm add @sharadox/calendar-web-library
+# with the interface pieces
+pnpm add @sharadox/interface-web-library
 ```
+
+Node 26 or later on servers; any current browser.
+
+## API
+
+Every module is imported by its path: `@sharadox/calendar-web-library/<module>`, its types from
+`@sharadox/calendar-web-library/<module>/type`.
+
+### Events and calendars
+
+#### `event-content`
+
+- `type EventContent = { version: 1; title: string; notes: string; place: string; guests: { name: string; email: string }[]; uid: string }`:
+  the encrypted part of an event (every string may be empty, never absent; `uid` is the ICS UID, kept for re-imports).
+- `EVENT_CONTENT_VERSION`: `1`.
+- `eventContentSchema`: the zod schema of `EventContent`.
+
+```ts
+const content = eventContentSchema.parse(item.content);
+```
+
+#### `event-schedule`
+
+- `type EventSchedule = { start: string; end: string; timeZone: string; allDay: boolean; rule: string | null; exclusions: string[]; reminders: number[] }`:
+  the readable part. A timed event's `start`, `end` and `exclusions` are UTC instants (`2027-01-04T10:00:00Z`); an
+  all-day event's are plain dates (`2027-04-25`), `end` exclusive. `rule` is an RRULE value without `RRULE:`;
+  `reminders` are seconds before the start (negative: after).
+- `eventScheduleSchema`: the zod schema (the times' form for the kind, end not before start, a known IANA zone, at
+  most 20 distinct reminders within a year, at most 1 000 exclusions).
+- `isInstant(text)`, `isAllDayDate(text)`, `isTimeZone(timeZone)`: the form checks it uses.
+
+#### `occurrence`
+
+- `type Occurrence = { eventId: string; folderId: string; start: string; end: string; allDay: boolean; recurring: boolean; title: string; color: string }`:
+  one time an event happens, as the views draw it.
+- `occurrenceSchema`: its zod schema.
+
+#### `calendar-metadata`
+
+- `type CalendarMetadata = { name: string; color: string; description: string }`: a calendar's Folder metadata.
+- `calendarMetadataSchema`: its zod schema (a name and a color required).
+
+### Interface pieces
 
 The interface pieces are React 19 client components built on `@sharadox/interface-web-library` (buttons, dialogs,
 fields, selects, tabs…) and dressed by its `InterfaceTheme` (`--interface-*` custom properties); each ships its own
 CSS module, its defaults in `:where()` so a passed `className` wins. Notifications need the interface's
 `ToastProvider` around them.
 
-## Interface pieces
-
 Generic and unbranded: they take data as properties and call back; the application joins them to the calendar's
 logic and its folder client. Every word is in `calendar-words` (American English and European Portuguese), chosen by
 `locale` (`"en"` or `"pt"`).
 
-### Data they draw
+#### Data they draw
 
 - **`occurrence-layout`** type `ViewOccurrence` `{ eventId, folderId, start, end, allDay, recurring, title, color }`:
   one time an event happens, recurrences already expanded. Timed: instants (ISO 8601 with `Z`); all day: dates
@@ -38,7 +85,7 @@ weekStart)`.
   `RenderProtection` `(protection, reason?) => ReactNode`: how a form draws each field's protection. Pass
   interface-web-library's `EncryptionBadge`; nothing is drawn without it.
 
-### Views
+#### Views
 
 - **`calendar-toolbar`** `CalendarToolbar({ locale, view, date, today, weekStart?, onViewChange, onDateChange,
 onCreate?, views?, className? })`: Today, Previous, Next, the period's name as the heading (read aloud as it
@@ -63,7 +110,7 @@ className? })`: the coming days (30) with something on them, grouped by day, eac
   Day and its color; today marked; "No Events Coming" when empty. Words: Coming Events, No Events Coming (and its
   sentence), Today, All Day, Repeats.
 
-### The event editor
+#### The event editor
 
 - **`event-editor`** `EventEditor({ open, locale, event, existing, recurring?, calendars, timeZones?, today?,
 weekStart?, onSave, onDelete?, onClose, renderProtection? })`: a dialog with Title, Place, Notes and Guests (marked
