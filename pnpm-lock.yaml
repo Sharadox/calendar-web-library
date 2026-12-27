@@ -12,8 +12,8 @@ importers:
         specifier: ^0.8.1
         version: 0.8.1(@electric-sql/pglite@0.5.16)(eslint@9.39.5)
       '@sharadox/encrypted-folder-web-library':
-        specifier: 0.2.0-development.12
-        version: 0.2.0-development.12(@electric-sql/pglite@0.5.16)(eslint@9.39.5)
+        specifier: 0.2.1-development.15
+        version: 0.2.1-development.15(@electric-sql/pglite@0.5.16)(eslint@9.39.5)
       '@sharadox/end-to-end-encryption-web-library':
         specifier: 0.2.0-development.14
         version: 0.2.0-development.14
@@ -873,8 +873,8 @@ packages:
       eslint:
         optional: true
 
-  '@sharadox/encrypted-folder-web-library@0.2.0-development.12':
-    resolution: {integrity: sha512-C3s/MdacalgqaVtg/InzhuStYfnndinsS2TJGM0wuGqrVnrrTxpIQkme65Jdw/lFnOq3hUAkN9WgpgLyTnZQ9Q==}
+  '@sharadox/encrypted-folder-web-library@0.2.1-development.15':
+    resolution: {integrity: sha512-EMYZovGbMNQMUAqH9NTlius9SS2CzJ6lzDX1R9B/FGBdzqiiBfc7QNOEqNLDi5kKX3nWgikseEHM1rfFrTX9+g==}
     engines: {node: '>=26'}
 
   '@sharadox/end-to-end-encryption-web-library@0.1.2-development.11':
@@ -2841,7 +2841,7 @@ snapshots:
       '@electric-sql/pglite': 0.5.16
       eslint: 9.39.5
 
-  '@sharadox/encrypted-folder-web-library@0.2.0-development.12(@electric-sql/pglite@0.5.16)(eslint@9.39.5)':
+  '@sharadox/encrypted-folder-web-library@0.2.1-development.15(@electric-sql/pglite@0.5.16)(eslint@9.39.5)':
     dependencies:
       '@sharadox/database-web-library': 0.8.1(@electric-sql/pglite@0.5.16)(eslint@9.39.5)
       '@sharadox/end-to-end-encryption-web-library': 0.1.2-development.11
