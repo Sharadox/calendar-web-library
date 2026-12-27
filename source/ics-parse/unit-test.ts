@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
-import { parseIcs } from "@sharadox/calendar-web-library/ics-parse";
+import { ICS_SKIP_REASONS, parseIcs } from "@sharadox/calendar-web-library/ics-parse";
+import type { IcsSkipReason } from "@sharadox/calendar-web-library/ics-parse/type";
 
 const fixture = (name: string) => readFileSync(`${process.cwd()}/source/ics-parse/fixture/${name}.ics`, "utf8");
 const LISBON = { timeZone: "Europe/Lisbon" };
@@ -16,7 +17,7 @@ const calendar = (...events: string[][]) =>
 
 test("reads a Google Calendar export: zones, rules, exclusions, an override, alarms, guests, all-day events", () => {
   const { events, skipped } = parseIcs(fixture("google"), { timeZone: "UTC" });
-  expect(skipped).toEqual([{ reason: "the event is cancelled", line: 89 }]);
+  expect(skipped).toEqual([{ reason: "cancelled", line: 89 }]);
   expect(events).toHaveLength(4);
   expect(events[0]).toEqual({
     content: {
@@ -61,7 +62,7 @@ test("reads a Google Calendar export: zones, rules, exclusions, an override, ala
 
 test("reads a Proton Calendar export: VTIMEZONE ignored, DURATION, all-day alarms, a broken event skipped", () => {
   const { events, skipped } = parseIcs(fixture("proton"), LISBON);
-  expect(skipped).toEqual([{ reason: "the event has no DTSTART", line: 61 }]);
+  expect(skipped).toEqual([{ reason: "missing-start", line: 61 }]);
   expect(events.map(({ schedule }) => schedule)).toEqual([
     {
       start: "2027-01-05T17:30:00Z",
@@ -175,7 +176,7 @@ test("reads exclusions as dates or times, and alarms relative to the end or at a
   expect(events[1]!.schedule).toMatchObject({ exclusions: ["2027-01-05"], reminders: [] });
 });
 
-test("skips, with the reason and line, what it can't read, and goes on", () => {
+test("skips, with the reason's identifier and the line, what it can't read, and goes on", () => {
   const text = calendar(
     ["UID:a", "DTSTART:2027-01-04"],
     ["UID:b", "DTSTART:20270231T090000Z"],
@@ -185,20 +186,25 @@ test("skips, with the reason and line, what it can't read, and goes on", () => {
     ["UID:f", "DTSTART:20270104T090000Z", "DTEND:20270104T080000Z"],
     ["UID:g", "DTSTART;VALUE=DATE:20270104T090000"],
     ["UID:h", "DTSTART:20270104T090000Z", "SUMMARY:Fine", "BEGIN:X-THING", "SUMMARY:Not mine", "END:X-THING"],
+    ["UID:h", "DTSTART:20270105T090000Z", "SUMMARY:Fine again"],
+    ["UID:j", "DTSTART;VALUE=DATE:20270104", "DURATION:P99999999D"],
   );
   const { events, skipped } = parseIcs(`${text}\r\nBEGIN:VEVENT\r\nUID:i`, LISBON);
   expect(events.map(({ content }) => content.title)).toEqual(["Fine"]);
-  expect(skipped.map(({ line }) => line)).toEqual([3, 7, 11, 15, 20, 25, 30, 43]);
-  expect(skipped.map(({ reason }) => reason)).toEqual([
-    'DTSTART "2027-01-04" isn\'t a date or a date and time',
-    'DTSTART "20270231T090000Z" isn\'t a real date or time',
-    'the time zone "Customized Time Zone" isn\'t known',
-    'DURATION "soon" isn\'t a duration',
-    "its rule can't be expanded: FREQ=HOURLY isn't supported: only DAILY, WEEKLY, MONTHLY and YEARLY",
-    "its times can't be read: an end before its start",
-    'DTSTART "20270104T090000" isn\'t a real date or time',
-    "the event never ends (END:VEVENT is missing)",
+  expect(skipped).toEqual([
+    { reason: "invalid", line: 3 },
+    { reason: "invalid", line: 7 },
+    { reason: "unknown-time-zone", line: 11 },
+    { reason: "invalid", line: 15 },
+    { reason: "unsupported-rule", line: 20 },
+    { reason: "invalid", line: 25 },
+    { reason: "invalid", line: 30 },
+    { reason: "duplicate", line: 42 },
+    { reason: "invalid", line: 47 },
+    { reason: "unterminated", line: 53 },
   ]);
+  const reasons: IcsSkipReason[] = skipped.map(({ reason }) => reason);
+  expect(reasons.every((reason) => ICS_SKIP_REASONS.includes(reason))).toBe(true);
 });
 
 test("an event begun inside another that never ended is skipped, and an override without its event stands alone", () => {
@@ -221,7 +227,7 @@ test("an event begun inside another that never ended is skipped, and an override
     "END:VEVENT",
   ].join("\n");
   const { events, skipped } = parseIcs(text, LISBON);
-  expect(skipped).toEqual([{ reason: "the event never ends (END:VEVENT is missing)", line: 1 }]);
+  expect(skipped).toEqual([{ reason: "unterminated", line: 1 }]);
   expect(events.map(({ content }) => content.uid)).toEqual(["b/2027-01-04T08:00:00Z", "c/2027-01-03", ""]);
 });
 

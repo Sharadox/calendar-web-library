@@ -10,6 +10,7 @@ import { StatusBadge } from "@sharadox/interface-web-library/status-badge";
 import { useToast } from "@sharadox/interface-web-library/toast";
 import { classNames } from "@sharadox/web-library/class-name";
 import { CALENDAR_WORDS, say } from "@sharadox/calendar-web-library/calendar-words";
+import { CalendarInvitationDialog } from "@sharadox/calendar-web-library/calendar-invitation-dialog";
 import type { ActionMenuItem } from "@sharadox/interface-web-library/action-menu/type";
 import type { CalendarListItem, CalendarListProperties } from "@sharadox/calendar-web-library/calendar-list/type";
 import styles from "./index.module.scss";
@@ -18,7 +19,8 @@ import styles from "./index.module.scss";
  * The calendars' side panel: each calendar with its color, a box (drawn like the interface's checkboxes, filled
  * in the calendar's color) that shows or hides its events at once and flips back if the change fails, its state
  * (Shared, Invitation Pending), and a menu of what this account may do (Rename, Color, Share, Export, Delete, or
- * Accept Invitation); Add Calendar before the list.
+ * Accept Invitation, which first shows who shared the calendar and their fingerprint to compare); Add Calendar
+ * before the list.
  *
  * @example
  * <CalendarList locale="en" calendars={calendars} onVisibleChange={show} onAdd={add} … />
@@ -40,6 +42,9 @@ export function CalendarList({
   const { notify } = useToast();
   // Changes shown before the application answers (and kept until its own value moves): what was asked, from what.
   const [changes, setChanges] = useState<Record<string, { visible: boolean; from: boolean }>>({});
+  // The pending calendar whose invitation is looked at (kept while its dialog leaves, so it closes animated).
+  const [inviting, setInviting] = useState<{ id: string; open: boolean } | null>(null);
+  const invited = calendars.find(({ id }) => id === inviting?.id);
   const visibleOf = (calendar: CalendarListItem) => {
     const change = changes[calendar.id];
     return change && change.from === calendar.visible ? change.visible : calendar.visible;
@@ -65,7 +70,7 @@ export function CalendarList({
           key: "accept",
           label: say(words.accept, locale),
           icon: "check",
-          onSelect: () => onAccept(calendar.id),
+          onSelect: () => setInviting({ id: calendar.id, open: true }),
         },
       share && {
         key: "rename",
@@ -130,6 +135,16 @@ export function CalendarList({
             </li>
           ))}
         </ul>
+      )}
+      {onAccept && invited && (
+        <CalendarInvitationDialog
+          open={inviting!.open}
+          locale={locale}
+          calendarName={invited.name}
+          sharer={invited.sharer ?? null}
+          onAccept={() => onAccept(invited.id)}
+          onClose={() => setInviting({ id: invited.id, open: false })}
+        />
       )}
     </Card>
   );

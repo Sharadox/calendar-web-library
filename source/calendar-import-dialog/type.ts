@@ -1,8 +1,12 @@
 import type { CalendarLocale } from "@sharadox/calendar-web-library/calendar-words/type";
+import type { IcsSkipReason } from "@sharadox/calendar-web-library/ics-parse/type";
 
-/** An event the import left out: why (ics-parse's reason), and the file's line its VEVENT began on. */
+/**
+ * An event the import left out: why (ics-parse's and calendar-client's `IcsSkipReason` identifier, translated
+ * here), and the file's line its VEVENT began on.
+ */
 export interface ImportSkip {
-  reason: string;
+  reason: IcsSkipReason;
   line: number;
 }
 

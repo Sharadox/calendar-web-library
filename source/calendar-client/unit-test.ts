@@ -151,7 +151,7 @@ test("imports an ICS file once: events already there by UID aren't imported agai
   const first = await calendar.icsImport(work, withExtra);
   expect(first.created).toHaveLength(4);
   expect(first.duplicates).toBe(0);
-  expect(first.skipped).toEqual([{ reason: "the event has no DTSTART", line: expect.any(Number) }]);
+  expect(first.skipped).toEqual([{ reason: "missing-start", line: expect.any(Number) }]);
   const again = await calendar.icsImport(work, withExtra);
   expect(again.created).toHaveLength(1);
   expect(again.duplicates).toBe(3);

@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
 import { addDays } from "@sharadox/interface-web-library/calendar-date";
 import { zonedParts } from "@sharadox/time-web-library/zoned-time";
 import { classNames } from "@sharadox/web-library/class-name";
@@ -27,7 +27,9 @@ interface Drag {
  * Days side by side on an hour grid that scrolls on its own (opened at the working hours): a row of all-day
  * occurrences above, timed ones on their hours (those that overlap side by side), and the current time's line
  * across today. A drag on empty time, or a press (an hour), asks to create an event there; a press on a day's
- * all-day row, an all-day one.
+ * all-day row, an all-day one. By keyboard, each day's hours are slots with one in the tab order (today's, or the
+ * first day's, at the opening hour): the arrows move between hours and days, Home and End go to the day's first and
+ * last hour, and Enter or Space create an hour there, as each slot's name says.
  *
  * @example
  * <TimeGridView locale="en" timeZone="Europe/Lisbon" days={days} today={today} occurrences={occurrences} onCreate={create} />
@@ -49,6 +51,12 @@ export function TimeGridView({
   const scroll = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
   const [clock, setClock] = useState<Date | null>(null);
+  // The hour slot in the tab order (roving focus, like the month grid), and whether the keyboard just moved it.
+  const firstDay = days.includes(today) ? today : days[0]!;
+  const [chosenSlot, setSlot] = useState({ day: firstDay, hour: scrollHour });
+  // Other days shown (the next week): the slot goes to their first day (or today), at the same hour.
+  const slot = days.includes(chosenSlot.day) ? chosenSlot : { day: firstDay, hour: chosenSlot.hour };
+  const slotMoved = useRef(false);
 
   useEffect(() => {
     if (now) return;
@@ -62,6 +70,12 @@ export function TimeGridView({
     const hours = area.querySelector<HTMLElement>("[data-hours]")!;
     area.scrollTop = hours.offsetTop + (hours.offsetHeight * scrollHour) / 24;
   }, [scrollHour]);
+
+  useEffect(() => {
+    if (!slotMoved.current) return;
+    slotMoved.current = false;
+    scroll.current!.querySelector<HTMLElement>(`[data-slot="${chosenSlot.day} ${chosenSlot.hour}"]`)!.focus();
+  }, [chosenSlot]);
 
   const shownNow = now ?? clock;
   const nowParts = shownNow && zonedParts(shownNow, timeZone);
@@ -108,6 +122,32 @@ export function TimeGridView({
     const [start, end] = range(drag);
     setDrag(null);
     onCreate!({ start: instantAt(drag.day, start, timeZone), end: instantAt(drag.day, end, timeZone), allDay: false });
+  };
+
+  const createHour = (day: string, at: number) =>
+    onCreate!({
+      start: instantAt(day, at * 60, timeZone),
+      end: instantAt(day, at * 60 + 60, timeZone),
+      allDay: false,
+    });
+  const slotKeyDown = (event: KeyboardEvent<HTMLButtonElement>, day: string, at: number) => {
+    const index = days.indexOf(day);
+    const next: Record<string, { day: string; hour: number }> = {
+      ArrowUp: { day, hour: Math.max(0, at - 1) },
+      ArrowDown: { day, hour: Math.min(23, at + 1) },
+      ArrowLeft: { day: days[Math.max(0, index - 1)]!, hour: at },
+      ArrowRight: { day: days[Math.min(days.length - 1, index + 1)]!, hour: at },
+      Home: { day, hour: 0 },
+      End: { day, hour: 23 },
+    };
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      createHour(day, at);
+    } else if (next[event.key]) {
+      event.preventDefault();
+      slotMoved.current = true;
+      setSlot(next[event.key]!);
+    }
   };
 
   return (
@@ -176,6 +216,22 @@ export function TimeGridView({
               onPointerUp={pointerUp}
               onPointerCancel={() => setDrag(null)}
             >
+              {onCreate &&
+                Array.from({ length: 24 }, (_, at) => (
+                  <button
+                    key={at}
+                    type="button"
+                    data-slot={`${iso} ${at}`}
+                    tabIndex={slot.day === iso && slot.hour === at ? 0 : -1}
+                    aria-label={CALENDAR_WORDS.time.slot[locale](
+                      capital(fullDate.format(dateOf(iso))),
+                      hour.format(new Date(Date.UTC(2027, 0, 1, at))),
+                    )}
+                    className={styles.slot}
+                    style={{ top: percent(at * 60), height: percent(60) }}
+                    onKeyDown={(event) => slotKeyDown(event, iso, at)}
+                  />
+                ))}
               {daySegments(occurrences, iso, timeZone).map(({ occurrence, start, end, lane, lanes }) => (
                 <button
                   key={occurrenceKey(occurrence)}

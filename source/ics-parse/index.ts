@@ -8,10 +8,39 @@ import { formatRecurrence } from "@sharadox/calendar-web-library/recurrence-form
 import { eventScheduleSchema } from "@sharadox/calendar-web-library/event-schedule";
 import { EVENT_CONTENT_VERSION } from "@sharadox/calendar-web-library/event-content";
 import type { EventGuest } from "@sharadox/calendar-web-library/event-content/type";
-import type { IcsEvent, IcsParseOptions, IcsParseResult, IcsSkip } from "@sharadox/calendar-web-library/ics-parse/type";
+import type {
+  IcsEvent,
+  IcsParseOptions,
+  IcsParseResult,
+  IcsSkip,
+  IcsSkipReason,
+} from "@sharadox/calendar-web-library/ics-parse/type";
 
-/** An event's reason to be skipped, with the line it began on. */
-class Skip extends Error {}
+/**
+ * Every reason an event can be skipped for, in the order `IcsSkipReason` documents them, for an interface to
+ * translate them all.
+ *
+ * @example
+ * ICS_SKIP_REASONS.includes(skip.reason); // true
+ */
+export const ICS_SKIP_REASONS: readonly IcsSkipReason[] = [
+  "unterminated",
+  "cancelled",
+  "missing-start",
+  "unknown-time-zone",
+  "unsupported-rule",
+  "duplicate",
+  "invalid",
+];
+
+/** An event's reason to be skipped. */
+class Skip extends Error {
+  readonly reason: IcsSkipReason;
+  constructor(reason: IcsSkipReason) {
+    super(reason);
+    this.reason = reason;
+  }
+}
 
 /** A time as an ICS property gives it: a date, or a date and time in UTC, in a zone, or floating. */
 type IcsTime = { date: Temporal.PlainDate; time: Temporal.PlainTime | null; zone: string | null; utc: boolean };
@@ -20,7 +49,7 @@ const readTime = (line: IcsLine): IcsTime => readTimeValue(line.value, line);
 
 function readTimeValue(value: string, line: IcsLine): IcsTime {
   const match = /^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z?))?$/.exec(value.trim());
-  if (!match) throw new Skip(`${line.name} "${value}" isn't a date or a date and time`);
+  if (!match) throw new Skip("invalid");
   const [, year, month, day, hour, minute, second, utc] = match;
   try {
     const date = Temporal.PlainDate.from({ year: +year!, month: +month!, day: +day! }, { overflow: "reject" });
@@ -36,12 +65,12 @@ function readTimeValue(value: string, line: IcsLine): IcsTime {
     let zone: string | null = null;
     if (tzid !== undefined && !utc && time) {
       zone = resolveTimeZone(tzid);
-      if (zone === null) throw new Skip(`the time zone "${tzid}" isn't known`);
+      if (zone === null) throw new Skip("unknown-time-zone");
     }
     return { date, time, zone, utc: utc === "Z" };
   } catch (error) {
     if (error instanceof Skip) throw error;
-    throw new Skip(`${line.name} "${value}" isn't a real date or time`);
+    throw new Skip("invalid");
   }
 }
 
@@ -66,16 +95,16 @@ type Block = { lines: IcsLine[]; alarms: IcsLine[][]; line: number };
 function readEvent(block: Block, defaultZone: string): { event: IcsEvent; uid: string; replaces: string | null } {
   const first = (name: string) => block.lines.find((line) => line.name === name);
   const text = (name: string) => unescapeIcsText(first(name)?.value ?? "");
-  if (text("STATUS").toUpperCase() === "CANCELLED") throw new Skip("the event is cancelled");
+  if (text("STATUS").toUpperCase() === "CANCELLED") throw new Skip("cancelled");
   const startLine = first("DTSTART");
-  if (!startLine) throw new Skip("the event has no DTSTART");
+  if (!startLine) throw new Skip("missing-start");
   const start = readTime(startLine);
   const allDay = start.time === null;
   const timeZone = start.zone ?? defaultZone;
   const endLine = first("DTEND");
   const durationLine = first("DURATION");
   const duration = durationLine ? parseIcsDuration(durationLine.value.trim()) : null;
-  if (durationLine && duration === null) throw new Skip(`DURATION "${durationLine.value}" isn't a duration`);
+  if (durationLine && duration === null) throw new Skip("invalid");
 
   let startText: string;
   let endText: string;
@@ -103,8 +132,8 @@ function readEvent(block: Block, defaultZone: string): { event: IcsEvent; uid: s
   if (ruleLine) {
     try {
       rule = formatRecurrence(parseRecurrence(ruleLine.value.trim()));
-    } catch (error) {
-      throw new Skip(`its rule can't be expanded: ${(error as Error).message}`);
+    } catch {
+      throw new Skip("unsupported-rule");
     }
   }
   const exclusions = block.lines
@@ -156,7 +185,7 @@ function readEvent(block: Block, defaultZone: string): { event: IcsEvent; uid: s
     reminders: [...new Set(reminders)].slice(0, 20),
   };
   const checked = eventScheduleSchema.safeParse(schedule);
-  if (!checked.success) throw new Skip(`its times can't be read: ${checked.error.issues[0]!.message}`);
+  if (!checked.success) throw new Skip("invalid");
 
   const uid = text("UID");
   const recurrenceLine = first("RECURRENCE-ID");
@@ -189,8 +218,9 @@ function readEvent(block: Block, defaultZone: string): { event: IcsEvent; uid: s
  * RECURRENCE-ID overrides, which become events of their own (their `uid` is `<UID>/<original start>`) while their
  * original occurrence is excluded from the repeating event; DISPLAY and EMAIL alarms with a relative or absolute
  * TRIGGER as reminders; SUMMARY, DESCRIPTION, LOCATION; ORGANIZER and ATTENDEE as guests; UID. VTIMEZONE blocks are
- * ignored (TZIDs are read by name). A cancelled event, or one it can't read, is skipped with its reason and line:
- * it never throws for one bad event.
+ * ignored (TZIDs are read by name). A cancelled event, a second one with the same UID (and RECURRENCE-ID), or one it
+ * can't read, is skipped with its reason (an `IcsSkipReason` identifier, never text) and line: it never throws for
+ * one bad event.
  *
  * @example
  * const { events, skipped } = parseIcs(text, { timeZone: "Europe/Lisbon" });
@@ -207,7 +237,7 @@ export function parseIcs(text: string, { timeZone }: IcsParseOptions): IcsParseR
   for (const line of lines) {
     const kind = line.value.trim().toUpperCase();
     if (line.name === "BEGIN" && kind === "VEVENT") {
-      if (block) skipped.push({ reason: "the event never ends (END:VEVENT is missing)", line: block.line });
+      if (block) skipped.push({ reason: "unterminated", line: block.line });
       block = { lines: [], alarms: [], line: line.line };
       alarm = null;
       nested = 0;
@@ -224,15 +254,20 @@ export function parseIcs(text: string, { timeZone }: IcsParseOptions): IcsParseR
     else if (alarm) alarm.push(line);
     else if (nested === 0) block.lines.push(line);
   }
-  if (block) skipped.push({ reason: "the event never ends (END:VEVENT is missing)", line: block.line });
+  if (block) skipped.push({ reason: "unterminated", line: block.line });
 
   const read: { event: IcsEvent; uid: string; replaces: string | null }[] = [];
+  const seen = new Set<string>();
   for (const each of blocks)
     try {
-      read.push(readEvent(each, defaultZone));
+      const entry = readEvent(each, defaultZone);
+      const key = `${entry.uid}\n${entry.replaces}`;
+      if (entry.uid !== "" && seen.has(key)) throw new Skip("duplicate");
+      seen.add(key);
+      read.push(entry);
     } catch (error) {
-      // A Skip says why; anything else this reader didn't foresee still skips only this event.
-      skipped.push({ reason: (error as Error).message, line: each.line });
+      // A Skip says why; anything else this reader didn't foresee still skips only this event, as one it can't read.
+      skipped.push({ reason: error instanceof Skip ? error.reason : "invalid", line: each.line });
     }
   const masters = new Map(read.filter(({ replaces }) => replaces === null).map((entry) => [entry.uid, entry.event]));
   for (const { uid, replaces } of read) {

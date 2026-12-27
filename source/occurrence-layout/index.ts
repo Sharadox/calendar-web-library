@@ -1,6 +1,7 @@
 import { addDays } from "@sharadox/time-web-library/day-add";
 import { zonedParts, zonedTime } from "@sharadox/time-web-library/zoned-time";
-import type { DaySegment, ViewOccurrence } from "@sharadox/calendar-web-library/occurrence-layout/type";
+import type { DaySegment } from "@sharadox/calendar-web-library/occurrence-layout/type";
+import type { Occurrence } from "@sharadox/calendar-web-library/occurrence/type";
 
 const DAY_MINUTES = 1440;
 /** The shortest a timed occurrence is drawn, so one with no length still shows. */
@@ -22,7 +23,7 @@ function wallMinutes(instant: string, timeZone: string): number {
  * @example
  * occurrenceKey({ eventId: "a", start: "2027-07-05T08:00:00Z", … }); // "a|2027-07-05T08:00:00Z"
  */
-export function occurrenceKey(occurrence: ViewOccurrence): string {
+export function occurrenceKey(occurrence: Occurrence): string {
   return `${occurrence.eventId}|${occurrence.start}`;
 }
 
@@ -32,14 +33,14 @@ export function occurrenceKey(occurrence: ViewOccurrence): string {
  * @example
  * allDayOnDay(occurrences, "2027-07-05");
  */
-export function allDayOnDay(occurrences: readonly ViewOccurrence[], iso: string): ViewOccurrence[] {
+export function allDayOnDay(occurrences: readonly Occurrence[], iso: string): Occurrence[] {
   return occurrences
     .filter(({ allDay, start, end }) => allDay && start <= iso && iso < end)
     .sort((first, second) => first.start.localeCompare(second.start) || first.title.localeCompare(second.title));
 }
 
 /** The timed occurrences touching a day, cut to it, in wall-clock minutes from its midnight, sorted by start. */
-function timedPieces(occurrences: readonly ViewOccurrence[], iso: string, timeZone: string) {
+function timedPieces(occurrences: readonly Occurrence[], iso: string, timeZone: string) {
   const from = dayNumber(iso) * DAY_MINUTES;
   return occurrences
     .filter(({ allDay }) => !allDay)
@@ -65,11 +66,7 @@ function timedPieces(occurrences: readonly ViewOccurrence[], iso: string, timeZo
  * @example
  * occurrencesOnDay(occurrences, "2027-07-05", "Europe/Lisbon");
  */
-export function occurrencesOnDay(
-  occurrences: readonly ViewOccurrence[],
-  iso: string,
-  timeZone: string,
-): ViewOccurrence[] {
+export function occurrencesOnDay(occurrences: readonly Occurrence[], iso: string, timeZone: string): Occurrence[] {
   return [
     ...allDayOnDay(occurrences, iso),
     ...timedPieces(occurrences, iso, timeZone).map(({ occurrence }) => occurrence),
@@ -83,7 +80,7 @@ export function occurrencesOnDay(
  * @example
  * daySegments(occurrences, "2027-07-05", "Europe/Lisbon"); // [{ start: 540, end: 600, lane: 0, lanes: 1, … }]
  */
-export function daySegments(occurrences: readonly ViewOccurrence[], iso: string, timeZone: string): DaySegment[] {
+export function daySegments(occurrences: readonly Occurrence[], iso: string, timeZone: string): DaySegment[] {
   const placed: DaySegment[] = [];
   let cluster: DaySegment[] = [];
   let clusterEnd = -1;

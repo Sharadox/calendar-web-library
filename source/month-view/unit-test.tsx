@@ -2,11 +2,11 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { afterEach, expect, test, vi } from "vitest";
 import { MonthView } from "@sharadox/calendar-web-library/month-view";
 import type { MonthViewProperties } from "@sharadox/calendar-web-library/month-view/type";
-import type { ViewOccurrence } from "@sharadox/calendar-web-library/occurrence-layout/type";
+import type { Occurrence } from "@sharadox/calendar-web-library/occurrence/type";
 
 afterEach(cleanup);
 
-const occurrence = (overrides: Partial<ViewOccurrence>): ViewOccurrence => ({
+const occurrence = (overrides: Partial<Occurrence>): Occurrence => ({
   eventId: "event",
   folderId: "folder",
   start: "2027-07-05T08:00:00Z",

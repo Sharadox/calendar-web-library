@@ -1,3 +1,4 @@
+import type { IcsSkipReason } from "@sharadox/calendar-web-library/ics-parse/type";
 import type {
   CalendarCountText,
   CalendarLocale,
@@ -46,6 +47,10 @@ export const CALENDAR_WORDS = {
   time: {
     allDayRow: { en: "All-Day Events", pt: "Eventos de Todo o Dia" },
     now: { en: "Now", pt: "Agora" },
+    slot: {
+      en: (day: string, hour: string) => `${day}, ${hour}. Press Enter or Space to create an hour-long event.`,
+      pt: (day: string, hour: string) => `${day}, ${hour}. Prima Enter ou Espaço para criar um evento de uma hora.`,
+    },
   },
   agenda: {
     label: { en: "Coming Events", pt: "Próximos Eventos" },
@@ -240,6 +245,27 @@ export const CALENDAR_WORDS = {
     you: { en: "You", pt: "A Sua Conta" },
     permissionsOf: { en: (who: string) => `Permissions of ${who}`, pt: (who: string) => `Permissões de ${who}` },
   },
+  invitation: {
+    title: { en: (name: string) => `Accept ${name}`, pt: (name: string) => `Aceitar ${name}` },
+    sharedBy: { en: "Shared By", pt: "Partilhado por" },
+    sharedByDescription: {
+      en: "The account that invited you to this calendar.",
+      pt: "A conta que o convidou para este calendário.",
+    },
+    fingerprintOf: {
+      en: (who: string) => `Fingerprint of ${who}`,
+      pt: (who: string) => `Impressão Digital de ${who}`,
+    },
+    compare: {
+      en: (who: string) =>
+        `Compare it with the fingerprint ${who} reads you from their Account Settings. If it differs, don't accept: someone else may be posing as them.`,
+      pt: (who: string) =>
+        `Compare-a com a impressão digital que ${who} lhe ler nas Definições da Conta. Se for diferente, não aceite: outra pessoa pode estar a fazer-se passar por essa conta.`,
+    },
+    reading: { en: "Reading who shared it…", pt: "A ler quem o partilhou…" },
+    accept: { en: "Accept", pt: "Aceitar" },
+    accepted: { en: "Invitation accepted.", pt: "Convite aceite." },
+  },
   import: {
     title: { en: "Import Events", pt: "Importar Eventos" },
     file: { en: "Calendar File (.ics)", pt: "Ficheiro de Calendário (.ics)" },
@@ -271,12 +297,17 @@ export const CALENDAR_WORDS = {
     },
     line: { en: (line: number) => `Line ${line}`, pt: (line: number) => `Linha ${line}` },
     reason: {
-      duplicate: { en: "Already in this calendar.", pt: "Já está neste calendário." },
+      unterminated: {
+        en: "It never ends (its END:VEVENT is missing).",
+        pt: "Nunca termina (falta o END:VEVENT).",
+      },
+      cancelled: { en: "It was cancelled.", pt: "Foi cancelado." },
+      duplicate: { en: "Another event already has its UID.", pt: "Outro evento já tem o mesmo UID." },
       "missing-start": { en: "It has no start.", pt: "Não tem início." },
       "unsupported-rule": { en: "Its repeat rule can't be read.", pt: "A regra de repetição não pode ser lida." },
       "unknown-time-zone": { en: "Its time zone is unknown.", pt: "O fuso horário é desconhecido." },
       invalid: { en: "It couldn't be read.", pt: "Não pôde ser lido." },
-    },
+    } satisfies Record<IcsSkipReason, { en: string; pt: string }>,
   },
   color: {
     blue: { en: "Blue", pt: "Azul" },

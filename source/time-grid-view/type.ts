@@ -1,4 +1,4 @@
-import type { ViewOccurrence } from "@sharadox/calendar-web-library/occurrence-layout/type";
+import type { Occurrence } from "@sharadox/calendar-web-library/occurrence/type";
 import type { CalendarLocale } from "@sharadox/calendar-web-library/calendar-words/type";
 
 /** What a drag (or a press) on empty time asks to create: instants for a timed event, dates for an all-day one. */
@@ -20,8 +20,8 @@ export interface TimeGridViewProperties {
   /** The current time (the clock's, kept up to date every minute, when left out). */
   now?: Date;
   /** The period's occurrences, already expanded. */
-  occurrences: readonly ViewOccurrence[];
-  onOccurrenceSelect?: (occurrence: ViewOccurrence) => void;
+  occurrences: readonly Occurrence[];
+  onOccurrenceSelect?: (occurrence: Occurrence) => void;
   /** A drag or a press on empty time, or a press on a day's all-day row: what to create. */
   onCreate?: (range: CreateRange) => void;
   /** The minutes a drag snaps to (15 unless told); a press without a drag makes an hour. */

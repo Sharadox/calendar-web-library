@@ -108,14 +108,18 @@ takes the later of a repeated time, which RFC 5545 doesn't, so Temporal is used 
 
 #### `ics-parse`
 
-- `parseIcs(text, { timeZone }): { events: { content: EventContent; schedule: EventSchedule }[]; skipped: { reason: string; line: number }[] }`.
+- `parseIcs(text, { timeZone }): { events: { content: EventContent; schedule: EventSchedule }[]; skipped: { reason: IcsSkipReason; line: number }[] }`.
   Reads Google Calendar and Proton Calendar exports (and others): unfolded lines, escapes; DTSTART with DTEND,
   DURATION or neither; dates (all-day), UTC, TZID (IANA, Windows names, path-like TZIDs) and floating times (in the
   file's `X-WR-TIMEZONE`, else `timeZone`); RRULE; EXDATE; RECURRENCE-ID overrides become their own events (their
   `uid` is `<UID>/<original start>`), the original occurrence excluded from the repeating event; DISPLAY and EMAIL
   VALARMs (relative, end-related or absolute TRIGGER) as reminders; SUMMARY, DESCRIPTION, LOCATION; ORGANIZER and
-  ATTENDEE as guests; UID. VTIMEZONE is ignored. A cancelled or unreadable event is skipped with its reason and the
-  line its VEVENT began on: it never throws for one bad event.
+  ATTENDEE as guests; UID. VTIMEZONE is ignored. A cancelled, repeated (the same UID and RECURRENCE-ID) or
+  unreadable event is skipped with its reason and the line its VEVENT began on: it never throws for one bad event.
+- `type IcsSkipReason`, a fixed identifier for an interface to translate (never text): `unterminated` (END:VEVENT
+  missing), `cancelled`, `missing-start` (no DTSTART), `unknown-time-zone`, `unsupported-rule` (an RRULE it can't
+  read or expand, such as HOURLY), `duplicate` (a UID already read in the file), `invalid` (anything else unreadable:
+  a date, a duration, an end before its start). `ICS_SKIP_REASONS` lists them all.
 
 ```ts
 const { events, skipped } = parseIcs(text, { timeZone: "Europe/Lisbon" });
@@ -150,7 +154,7 @@ const { events, skipped } = parseIcs(text, { timeZone: "Europe/Lisbon" });
     `eventCreate(folderId, content, schedule): id`, `eventWrite(eventId, content, schedule)`,
     `eventMove(eventId, folderId)`, `eventDelete(eventId)`, `eventRestore(eventId)`;
   - `icsImport(folderId, text): { created, duplicates, skipped }` (events whose UID is already in the folder are
-    counted, not imported again), `icsExport(folderId): string` (PRODID `productId`, the calendar's name).
+    counted, not imported again; `skipped` is ics-parse's, with its `IcsSkipReason` identifiers), `icsExport(folderId): string` (PRODID `productId`, the calendar's name).
 - `type CalendarEventItem = { id; folderId; content: EventContent; schedule: EventSchedule; deleted }`.
 
 ```ts
@@ -231,9 +235,10 @@ logic and its folder client. Every word is in `calendar-words` (American English
 
 #### Data they draw
 
-- **`occurrence-layout`** type `ViewOccurrence` `{ eventId, folderId, start, end, allDay, recurring, title, color }`:
-  one time an event happens, recurrences already expanded. Timed: instants (ISO 8601 with `Z`); all day: dates
-  (`yyyy-mm-dd`), the end not included. `color` is any CSS color. Functions: `occurrenceKey(occurrence)`,
+- The views take the core's **`Occurrence`** (`occurrence/type`) `{ eventId, folderId, start, end, allDay, recurring,
+title, color }`, as `listOccurrences` answers it: one time an event happens, recurrences already expanded. Timed:
+  instants (ISO 8601 with `Z`); all day: dates (`yyyy-mm-dd`), the end not included. `color` is any CSS color.
+- **`occurrence-layout`** places them. Functions: `occurrenceKey(occurrence)`,
   `allDayOnDay(occurrences, date)`, `occurrencesOnDay(occurrences, date, timeZone)` (all-day first, then by start),
   `daySegments(occurrences, date, timeZone)` → `DaySegment[]` (minutes of the day, lanes for overlaps, cut at
   midnight), `instantAt(date, minutes, timeZone)`.
@@ -268,7 +273,11 @@ onCreate?, minuteStep?, scrollHour?, className? })`, **`week-view`** `WeekView({
   occurrences side by side; the current time's line across today (kept up to date every minute unless `now` is
   given). A drag on empty time (snapped to `minuteStep`, 15), or a press (an hour), calls `onCreate({ start, end,
 allDay: false })` with instants; a press on a day's all-day row `onCreate({ start, end, allDay: true })` with
-  dates. Keyboards create through the toolbar's Create Event. Words: All Day, All-Day Events, Now, Repeats.
+  dates. By keyboard (with `onCreate`), each day's hours are slots, one in the tab order (today's, else the first
+  day's, at `scrollHour`; roving focus, like the month grid): the arrows move between hours and days, Home and End go
+  to the day's first and last hour, Enter or Space create an hour there; each slot's name says so ("Monday, July 5,
+  2027, 9 AM. Press Enter or Space to create an hour-long event."). Words: All Day, All-Day Events, Now, Repeats,
+  and the slots' names.
 - **`agenda-view`** `AgendaView({ locale, timeZone, date, today, days?, occurrences, onOccurrenceSelect?,
 className? })`: the coming days (30) with something on them, grouped by day, each occurrence with its time or All
   Day and its color; today marked; "No Events Coming" when empty. Words: Coming Events, No Events Coming (and its
@@ -296,17 +305,29 @@ weekStart?, onSave, onDelete?, onClose, encryptionWords? })`: a dialog with Titl
   days, a week), `reminderText(seconds, locale)`, `nextReminder(used)`.
 - **`time-zone-select`** `TimeZoneSelect({ locale, label, value, onChange, timeZones?, at?, disabled?, className?
 })`: the interface's own select of time zones with their offsets, under a search field narrowing them as a name is
-  typed; the chosen zone always stays offered.
+  typed; the chosen zone always stays offered. By keyboard: Enter in the search takes the first zone found (never
+  sending the form around it), Escape empties it (and stops there, so the editor stays open), and the select moves
+  with the arrows, Home, End and a letter, and chooses with Enter. (interface-web-library's `Select` can't be searched
+  itself, hence the field above it.)
 
 #### Calendars, sharing, import and the locked state
 
 - **`calendar-list`** `CalendarList({ locale, calendars, onVisibleChange, onAdd, onRename, onColor, onShare,
 onExport, onDelete, onAccept?, className? })`: the side panel, a card "Calendars" with Add Calendar; each
-  `CalendarListItem` `{ id, name, color, visible, shared?, pending?, canShare?, canDelete? }` with a box drawn like
+  `CalendarListItem` `{ id, name, color, visible, shared?, pending?, sharer?, canShare?, canDelete? }` with a box drawn like
   the interface's checkboxes, filled in its color, that shows or hides its events at once (`onVisibleChange(id,
 visible)` answering false flips it back, with a notification), its state (Shared, Invitation Pending) and a menu of
   what this account may do: Rename, Color, Share (with `canShare`), Export, Delete (with `canDelete`), Accept
-  Invitation (pending, with `onAccept`).
+  Invitation (pending, with `onAccept`), which opens `CalendarInvitationDialog` with the item's `sharer` (null or
+  left out: it waits for it); its Accept calls `onAccept(id)`, answering true once accepted.
+- **`calendar-invitation-dialog`** `CalendarInvitationDialog({ open, locale, calendarName, sharer, onAccept, onClose
+})`: before accepting a shared calendar, who shared it (`CalendarSharer` `{ identifier, name?, fingerprint }`: their
+  Name and Identifier) and their fingerprint (8 groups of 4, with a copy button), with "Compare it with the
+  fingerprint … reads you from their Account Settings. If it differs, don't accept…"; Cancel and Accept (a spinner,
+  then "Invitation accepted." or the failure). While `sharer` is null its place shows a skeleton and Accept can't be
+  pressed. Where the sharer comes from: folder-client's `memberList({ folderId })` (an invited member may call it)
+  gives each member's `identifier`, `owner` and `fingerprint`; `folderList` doesn't yet name who invited this account,
+  so take the member with `owner: true` (the Name, if any, from the application's own accounts).
 - **`calendar-form-dialog`** `CalendarFormDialog({ open, locale, mode, value?, onSave, onClose, encryptionWords? })`:
   Add Calendar or Edit Calendar: Name (required, said at once), Color (swatches read aloud by name, `CALENDAR_COLORS`;
   a color an import brought is kept as "Its Own Color") and Description, each with its `end-to-end` badge;
@@ -329,8 +350,7 @@ onMemberSet, onMemberRemove, onClose })`: Find an Account by Identifier (never b
 - **`calendar-import-dialog`** `CalendarImportDialog({ open, locale, calendars, defaultCalendarId?, onImport, onClose
 })`: choose an .ics file (checked at once), pick the calendar, Import (`onImport(file, calendarId)` answering an
   `ImportSummary` `{ imported, skipped: { reason, line }[] }`, ics-parse's, or null), then the summary: imported, and
-  each skipped event's line and reason (`duplicate`, `missing-start`, `unsupported-rule`, `unknown-time-zone` and
-  `invalid` are translated; any other reason shows as it is).
+  each skipped event's line and reason, every `IcsSkipReason` translated (never shown raw).
 - **`calendar-locked`** `CalendarLocked({ locale, onPasskeyUnlock?, onRecoveryPhraseUse, pending?, className? })`:
   "Your Data Is Locked", why, and the two ways to open it (Unlock With a Passkey, Use Your Recovery Phrase), passed
   in: the unlock itself is the encryption library's.
