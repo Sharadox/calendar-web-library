@@ -1,0 +1,150 @@
+@use "style/calendar" as *;
+
+:where(.month) {
+  container-type: inline-size;
+  width: 100%;
+  min-width: 0;
+}
+:where(.grid) {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  border: 1px solid $line;
+  border-radius: $radius;
+  overflow: hidden;
+  background: $raised;
+}
+:where(.row) {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+:where(.row + .row) {
+  border-top: 1px solid $line;
+}
+:where(.weekday) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 4px;
+  color: $soft;
+  font-size: $label-size;
+  text-align: center;
+}
+:where(.day) {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 2px;
+  min-width: 0;
+  min-height: 96px;
+  padding: 4px;
+  cursor: pointer;
+  transition: background-color 0.2s $ease;
+  @include focus;
+  &:focus-visible {
+    outline-offset: -2px;
+  }
+  &:hover {
+    background: $surface;
+  }
+}
+:where(.day + .day) {
+  border-inline-start: 1px solid $line;
+}
+:where(.day[data-outside]) {
+  color: $soft;
+  background: $surface;
+}
+:where(.number) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  min-width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+:where(.day[aria-current="date"]) :where(.number) {
+  background: $accent;
+  color: var(--interface-accent-text, #ffffff);
+  font-weight: 600;
+}
+:where(.chip) {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 4px;
+  min-width: 0;
+  padding: 2px 6px;
+  border: 0;
+  border-inline-start: 3px solid var(--occurrence-color, #{$accent});
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--occurrence-color, #{$accent}) 12%, transparent);
+  color: $text;
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.4;
+  text-align: start;
+  cursor: pointer;
+  @include focus;
+}
+:where(.chip[data-all-day]) {
+  background: var(--occurrence-color, #{$accent});
+  color: #ffffff;
+}
+:where(.time) {
+  flex: 0 0 auto;
+  color: $soft;
+  font-variant-numeric: tabular-nums;
+}
+:where(.title) {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+:where(.more) {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: $soft;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  @include focus;
+  &:hover {
+    color: $text;
+  }
+}
+:where(.hidden) {
+  @include visually-hidden;
+}
+
+// A phone: short cells, chips as color bars with their titles cut short, and no times.
+@container (max-width: 560px) {
+  :where(.day) {
+    min-height: 64px;
+    padding: 2px;
+  }
+  :where(.chip) {
+    padding: 1px 3px;
+    font-size: 10px;
+  }
+  :where(.time) {
+    display: none;
+  }
+  :where(.more) {
+    padding: 1px 3px;
+    font-size: 10px;
+  }
+}

@@ -1,0 +1,203 @@
+@use "style/calendar" as *;
+
+:where(.scroll) {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+  max-height: var(--time-grid-height, 640px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid $line;
+  border-radius: $radius;
+  background: $raised;
+  @include scrollbar;
+}
+:where(.grid) {
+  display: grid;
+  // The hours' column, then the days, never narrower than a readable column: a week scrolls sideways on a phone.
+  grid-template-columns: 48px repeat(var(--time-grid-days), minmax(var(--time-grid-column, 56px), 1fr));
+  grid-template-rows: auto auto calc(24 * var(--time-grid-hour, 48px));
+  min-width: 100%;
+}
+:where(.corner),
+:where(.heading),
+:where(.allDayLabel),
+:where(.allDay) {
+  position: sticky;
+  z-index: 2;
+  background: $raised;
+}
+:where(.corner),
+:where(.heading) {
+  top: 0;
+}
+:where(.allDayLabel),
+:where(.allDay) {
+  top: 52px;
+  border-bottom: 1px solid $line;
+}
+:where(.corner),
+:where(.allDayLabel),
+:where(.hours) {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 3;
+  background: $raised;
+}
+:where(.heading) {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 52px;
+  border-inline-start: 1px solid $line;
+}
+:where(.weekday) {
+  color: $soft;
+  font-size: $label-size;
+}
+:where(.number) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+:where(.heading[data-today]) :where(.number) {
+  background: $accent;
+  color: var(--interface-accent-text, #ffffff);
+  font-weight: 600;
+}
+:where(.allDayLabel) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+  color: $soft;
+  font-size: 10px;
+  text-align: center;
+}
+:where(.allDay) {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 2px;
+  min-width: 0;
+  min-height: 28px;
+  padding: 2px;
+  border-inline-start: 1px solid $line;
+  cursor: cell;
+}
+:where(.chip) {
+  min-width: 0;
+  padding: 2px 6px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 4px;
+  background: var(--occurrence-color, #{$accent});
+  color: #ffffff;
+  font: inherit;
+  font-size: 12px;
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+  @include focus;
+}
+:where(.hours) {
+  display: flex;
+  flex-direction: column;
+}
+:where(.hour) {
+  display: flex;
+  flex: 1 1 0;
+  align-items: flex-start;
+  justify-content: flex-end;
+  padding-inline-end: 6px;
+  color: $soft;
+  font-size: 10px;
+  transform: translateY(-0.6em);
+}
+:where(.day) {
+  position: relative;
+  min-width: 0;
+  border-inline-start: 1px solid $line;
+  // A line every hour.
+  background-image: linear-gradient(to bottom, #{$line} 1px, transparent 1px);
+  background-size: 100% var(--time-grid-hour, 48px);
+  cursor: cell;
+  touch-action: pan-x pan-y;
+}
+:where(.day[aria-current="date"]) {
+  background-color: color-mix(in srgb, #{$accent} 4%, transparent);
+}
+:where(.occurrence) {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 1px;
+  min-height: 18px;
+  padding: 2px 6px;
+  overflow: hidden;
+  border: 1px solid $raised;
+  border-inline-start: 3px solid var(--occurrence-color, #{$accent});
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--occurrence-color, #{$accent}) 16%, #{$raised});
+  color: $text;
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.3;
+  text-align: start;
+  cursor: pointer;
+  @include focus;
+}
+:where(.title) {
+  max-width: 100%;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+:where(.time) {
+  max-width: 100%;
+  overflow: hidden;
+  color: $soft;
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+:where(.preview) {
+  position: absolute;
+  inset-inline: 2px;
+  border: 2px dashed $accent;
+  border-radius: 4px;
+  background: color-mix(in srgb, #{$accent} 12%, transparent);
+  pointer-events: none;
+}
+:where(.now) {
+  position: absolute;
+  inset-inline: 0;
+  z-index: 1;
+  height: 2px;
+  background: $danger;
+  pointer-events: none;
+  &::before {
+    position: absolute;
+    top: -4px;
+    inset-inline-start: -5px;
+    width: 10px;
+    height: 10px;
+    border-radius: 999px;
+    background: $danger;
+    content: "";
+  }
+}
+:where(.hidden) {
+  @include visually-hidden;
+}
