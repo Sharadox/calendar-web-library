@@ -2,6 +2,10 @@
 
 What changed in each version of `@sharadox/calendar-web-library`, newest first.
 
+## 0.3.8
+
+The calendar client makes the account's Personal calendar once: calendarPersonalEnsure({ metadata }) returns the account's default calendar, creating it on the first visit with default: true, and when two tabs ask at the same time the one refused with 409 default-exists reads the list again and returns the same calendar. calendarCreate(metadata, { default? }) and Calendar.default come from end-to-end-encryption-web-library 0.3.0-development.17 and encrypted-folder-web-library 0.3.0-development.19 (migration 0003-folder-default), now pinned.
+
 ## 0.3.7
 
 Pins interface-web-library 0.7.1-development.134, the build account-web-library 0.36 uses, so a site carries one copy.

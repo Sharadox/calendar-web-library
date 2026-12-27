@@ -147,8 +147,14 @@ const { events, skipped } = parseIcs(text, { timeZone: "Europe/Lisbon" });
   [`@sharadox/end-to-end-encryption-web-library/folder-client`](https://github.com/Sharadox/end-to-end-encryption-web-library)
   (so it runs the same in a browser, in Node, for agents and later on mobile). Content is encrypted by the folder
   client; the schedule goes beside it as `readable` and is checked again when read back (it isn't signed). Methods:
-  - `calendarList(): Calendar[]` (folders whose metadata is a calendar's), `calendarCreate(metadata): id`,
-    `calendarRename(folderId, metadata)`, `calendarDelete(folderId)`;
+  - `calendarList(): Calendar[]` (folders whose metadata is a calendar's; each `Calendar` carries folder-client's
+    `default`, true only on the caller's own default), `calendarCreate(metadata, { default? }): id` (with
+    `default: true` the account's default calendar, at most one: another is refused with a `FolderApiError` of
+    status 409 and reason `default-exists`), `calendarRename(folderId, metadata)`, `calendarDelete(folderId)`;
+  - `calendarPersonalEnsure({ metadata }): Calendar`: the account's default ("Personal") calendar, made with
+    `metadata` on the first visit and returned as it is afterwards; made only once even when two tabs or devices ask
+    at the same time (the one refused with `default-exists` reads the list again and returns the default). Any other
+    refusal is thrown; a TypeError when the default folder isn't a calendar;
   - `calendarSharerRead(calendar): CalendarSharer` (`{ identifier, fingerprint }`): who invited this account to a
     calendar, for `CalendarInvitationDialog`. Each `Calendar` carries folder-client's `inviter`
     `{ signingPublicKey, fingerprint, memberId? }`, the signer of this account's own key wrap, already
@@ -165,6 +171,9 @@ const { events, skipped } = parseIcs(text, { timeZone: "Europe/Lisbon" });
 
 ```ts
 const calendar = createCalendarClient({ folderClient, productId: "-//Example//Calendar//EN" });
+const personal = await calendar.calendarPersonalEnsure({
+  metadata: { name: "Personal", color: "#3366ff", description: "" },
+});
 const work = await calendar.calendarCreate({ name: "Work", color: "#3366ff", description: "" });
 await calendar.eventCreate(work, content, schedule);
 const occurrences = listOccurrences(
