@@ -359,6 +359,10 @@ test("a refused or failed save keeps the editor open and says so", async () => {
   await save();
   expect(onSave).toHaveBeenCalledTimes(2);
   expect(onClose).not.toHaveBeenCalled();
+  // The account system's refusal, thrown by the site's change: its own words.
+  onSave.mockRejectedValueOnce(Object.assign(new Error("refused"), { refusal: "prohibition" }));
+  await save();
+  expect(screen.getByText("Your account is banned, so it can only read.")).toBeTruthy();
 });
 
 test("Cancel closes without saving", () => {

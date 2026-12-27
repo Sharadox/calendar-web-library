@@ -7,6 +7,7 @@ import { Dialog } from "@sharadox/interface-web-library/dialog";
 import { Select } from "@sharadox/interface-web-library/select";
 import { useToast } from "@sharadox/interface-web-library/toast";
 import { CALENDAR_WORDS, say } from "@sharadox/calendar-web-library/calendar-words";
+import { failureWords } from "@sharadox/calendar-web-library/failure-words";
 import type {
   CalendarImportDialogProperties,
   ImportSummary,
@@ -52,9 +53,13 @@ function ImportForm({ open, locale, calendars, defaultCalendarId, onImport, onCl
     if (!file) return setInvalid(true);
     if (invalid) return;
     setPending(true);
-    const answer = await onImport(file, calendarId).catch(() => null);
+    let failure: unknown;
+    const answer = await onImport(file, calendarId).catch((error: unknown) => {
+      failure = error;
+      return null;
+    });
     setPending(false);
-    if (!answer) return notify(say(common.failed, locale), "error");
+    if (!answer) return notify(say(failureWords(failure), locale), "error");
     notify(words.imported[locale](answer.imported), "success");
     setSummary(answer);
   };

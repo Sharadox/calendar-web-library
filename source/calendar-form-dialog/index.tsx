@@ -10,6 +10,7 @@ import { TextField } from "@sharadox/interface-web-library/text-field";
 import { useToast } from "@sharadox/interface-web-library/toast";
 import { CALENDAR_COLORS, colorName } from "@sharadox/calendar-web-library/calendar-color";
 import { CALENDAR_WORDS, say } from "@sharadox/calendar-web-library/calendar-words";
+import { failureWords } from "@sharadox/calendar-web-library/failure-words";
 import type {
   CalendarDetails,
   CalendarFormDialogProperties,
@@ -71,12 +72,16 @@ function CalendarForm({
     setTouched(true);
     if (nameMissing) return;
     setPending(true);
-    const done = await onSave({ ...details, name: details.name.trim() }).catch(() => false);
+    let failure: unknown;
+    const done = await onSave({ ...details, name: details.name.trim() }).catch((error: unknown) => {
+      failure = error;
+      return false;
+    });
     setPending(false);
     if (done) {
       notify(say(common.saved, locale), "success");
       onClose();
-    } else notify(say(common.failed, locale), "error");
+    } else notify(say(failureWords(failure), locale), "error");
   };
 
   return (

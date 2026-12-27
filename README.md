@@ -269,6 +269,10 @@ title, color }`, as `listOccurrences` answers it: one time an event happens, rec
 - **`calendar-period`** type `CalendarView` (`"month" | "week" | "day" | "agenda"`), `AGENDA_DAYS` (30),
   `periodDays(view, date, weekStart)`, `periodMove(view, date, direction)`, `periodTitle(view, date, intlLocale,
 weekStart)`.
+- **`failure-words`** `failureWords(error)`: the words for a change that failed. A thrown error carrying the account
+  system's `refusal` (end-to-end-encryption-web-library 0.4's `FolderApiError`: `prohibition`, `authorization`,
+  `authentication`, `closed`) gets its own words (`CALENDAR_WORDS.common.refused`), anything else "That didn't work".
+  Every dialog uses it for a change callback that rejects: a site rejects with the error to have it said.
 - **`calendar-words`** `CALENDAR_WORDS`, `say(text, locale)`, `intlLocale(locale)` (`en-US`, `pt-PT`); types
   `CalendarLocale`, `CalendarText`.
 - **Encryption badges**: every field that holds the person's data carries interface-web-library's

@@ -17,6 +17,7 @@ import { TextField } from "@sharadox/interface-web-library/text-field";
 import { useToast } from "@sharadox/interface-web-library/toast";
 import { zonedParts, zonedTime } from "@sharadox/time-web-library/zoned-time";
 import { CALENDAR_WORDS, intlLocale, say } from "@sharadox/calendar-web-library/calendar-words";
+import { failureWords } from "@sharadox/calendar-web-library/failure-words";
 import { nextReminder, REMINDER_OFFSETS, reminderText } from "@sharadox/calendar-web-library/reminder-offset";
 import { REPEAT_WEEKDAYS, repeatChoice, repeatRule, weekdayCode } from "@sharadox/calendar-web-library/repeat-rule";
 import { TimeZoneSelect } from "@sharadox/calendar-web-library/time-zone-select";
@@ -190,17 +191,18 @@ function EditorForm({
   const run = async (kind: "save" | "delete", scope: EventEditScope | null) => {
     setPending(kind);
     let done = false;
+    let failure: unknown;
     try {
       done = kind === "save" ? await onSave(draftOf(form), scope) : await onDelete!(scope);
-    } catch {
-      done = false;
+    } catch (error) {
+      failure = error;
     }
     setPending(null);
     setStep("form");
     if (done) {
       notify(say(kind === "save" ? common.saved : common.deleted, locale), "success");
       onClose();
-    } else notify(say(common.failed, locale), "error");
+    } else notify(say(failureWords(failure), locale), "error");
   };
   const submit = (formEvent: FormEvent) => {
     formEvent.preventDefault();

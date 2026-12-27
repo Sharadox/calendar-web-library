@@ -25,6 +25,25 @@ export const CALENDAR_WORDS = {
     saved: { en: "Saved.", pt: "Guardado." },
     deleted: { en: "Deleted.", pt: "Eliminado." },
     failed: { en: "That didn't work. Please try again.", pt: "Não resultou. Tente novamente." },
+    /** The account system's refusals (`FolderApiError`'s `refusal`), each said plainly: `failureWords`. */
+    refused: {
+      prohibition: {
+        en: "Your account is banned, so it can only read.",
+        pt: "A sua conta está banida, por isso só pode ler.",
+      },
+      authorization: {
+        en: "This Access isn't allowed to do that.",
+        pt: "Este Acesso não tem permissão para fazer isso.",
+      },
+      authentication: {
+        en: "Sign in again to confirm it's you.",
+        pt: "Inicie sessão novamente para confirmar que é você.",
+      },
+      closed: {
+        en: "Calendar isn't open to this account yet.",
+        pt: "O Calendário ainda não está aberto a esta conta.",
+      },
+    },
     allDay: { en: "All Day", pt: "Todo o Dia" },
     copy: { en: "Copy", pt: "Copiar" },
     copied: { en: "Copied", pt: "Copiado" },
