@@ -238,7 +238,7 @@ Migration `0003-event-reminder-channel` adds the channels (presence tables, `cre
 #### `reminder-due`, `reminder-sent`, `reminder-delivery`
 
 - `listDueReminders(database, { from, to, limit? }): DueReminder[]`: each reminder due in [`from`, `to`) not yet
-  marked sent: `{ eventReminderId, itemId, folderId, occurrenceStartsAt, remindAt, offsetSeconds, timeZone, allDay, accountIds, channels }`
+  marked sent: `{ eventReminderId, itemId, folderId, occurrenceStartsAt, remindAt, offsetSeconds, timeZone, allDay, accountIds, members }`
   (the folder's accepted member accounts), so a site can send "You have an event at 14:00" without the title. No
   email is sent here: that's the site's job.
 - `markReminderSent(database, { eventReminderId, occurrenceStartsAt }): boolean`: true when this call marked it;
@@ -251,22 +251,27 @@ Migration `0003-event-reminder-channel` adds the channels (presence tables, `cre
 
 #### `reminder-channel`, `reminder-default`
 
-A reminder reaches people by any mix of three channels (`ReminderChannel`): `contact`, Contact Communication (an
-email to their Contacts, the only way before channels); `application`, Application Communication (the account
-system's Communications, in the bell); `device`, Device Notification (Web Push to the devices they allowed). Channels
-are Not Encrypted: the server reads them to send.
+Each member chooses how a reminder reaches them, by any mix of three channels (`ReminderChannel`): `contact`, Contact
+Communication (an email to their Contacts, the only way before channels); `application`, Application Communication
+(the account system's Communications, in the bell); `device`, Device Notification (Web Push to the devices they
+allowed). A member who chose nothing for a reminder gets their own default, else Contact Communication. Channels are
+Not Encrypted: the server reads them to send.
 
 - `REMINDER_CHANNELS` (`["contact", "application", "device"]`, the order they're always listed in) and
   `checkReminderChannels(channels): ReminderChannel[]` (each known, once, in that order; throws for none at all).
-- `setReminderChannels(database, { itemId, offsetSeconds, channels }): boolean` (false: no such reminder) and
-  `readReminderChannels(database, itemIds): Map<itemId, { offsetSeconds, channels }[]>`. The site checks the
-  caller may write or read the event first.
+- `setReminderChannels(database, { itemId, offsetSeconds, accountId, channels }): boolean` (false: no such
+  reminder; an empty choice throws) and `clearReminderChannels(database, { itemId, offsetSeconds, accountId }):
+boolean` (back to the default). The site checks the caller is that member first.
+- `readReminderChannels(database, { itemIds, accountId }): Map<itemId, { offsetSeconds, channels, own }[]>`: the
+  member's effective channels, `own` when they chose them.
+- `readMemberReminderChannels(database, { eventReminderIds, accountIds }): Map<eventReminderId, Map<accountId, channels>>`:
+  every member's effective channels at once.
 - `setReminderDefault(database, accountId, channels)` and `readReminderDefault(database, accountId): ReminderChannel[]`
-  (`["contact"]` until the account chooses). `writeEventSchedule` gives each new reminder the default of its
-  calendar's owner; a reminder kept keeps its own channels.
-- `listDueReminders` gives each reminder's `channels`; `markReminderDelivered` and `listReminderDeliveries` take a
-  `channel` (`contact` when left out, so today's calls still work), so a retry never repeats a channel.
-- Building blocks: `readChannelsByReminder(database, eventReminderIds)`, `writeChannelRows`, `inTransaction`.
+  (`["contact"]` until the account chooses); `readDefaultsByAccount(database, accountIds)` for many.
+- `listDueReminders` gives `members: { accountId, channels }[]` (in `accountIds`' order); `markReminderDelivered`
+  and `listReminderDeliveries` take a `channel` (`contact` when left out, so today's calls still work), so a retry
+  never repeats a channel for a member.
+- Building blocks: `writeChannelRows`, `inTransaction`.
 
 #### `device-subscription`
 

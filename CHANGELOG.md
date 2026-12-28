@@ -2,6 +2,10 @@
 
 What changed in each version of `@sharadox/calendar-web-library`, newest first.
 
+## 0.6.0
+
+Reminder channels per member: each member chooses how a reminder reaches them (setReminderChannels and clearReminderChannels with accountId; readReminderChannels({ itemIds, accountId }) gives the effective channels and whether they are the member's own); a member with no choice gets their account default, else Contact Communication. listDueReminders gives members: { accountId, channels }[] (readMemberReminderChannels); writeEventSchedule no longer copies a default. Migration 0003-event-reminder-channel amended in place before any database ran it: event_reminder_contact/_application/_device key on (event_reminder_id, account_id), with no at-least-one check and no backfill.
+
 ## 0.5.0
 
 Reminder channels: each reminder reaches people by any mix of Contact Communication, Application Communication and Device Notification (reminder-channel), an account's default for new reminders (reminder-default, Contact Communication only until chosen), Web Push device subscriptions Encrypted on Our Servers (device-subscription), and per-channel delivery claims so a retry never repeats a channel (migration 0003-event-reminder-channel; existing reminders and deliveries keep the contact channel).

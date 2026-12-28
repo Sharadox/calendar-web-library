@@ -72,7 +72,7 @@ test(
 );
 
 test(
-  "gives every reminder and every delivery made before the channels the contact channel, as they behaved",
+  "leaves reminders made before the channels to each member's default, and gives earlier deliveries the contact channel",
   { timeout: 120_000 },
   async () => {
     const { migrate } = await import("@sharadox/database-web-library/migration");
@@ -106,15 +106,23 @@ test(
       const count = async (table: string) =>
         (await sql<{ count: number }>`select count(*)::int as count from ${sql.table(table)}`.execute(memory.database))
           .rows[0]!.count;
-      expect(await count("event_reminder_contact")).toBe(1);
+      // No member chose yet: each falls back to their default, Contact Communication until they choose.
+      expect(await count("event_reminder_contact")).toBe(0);
       expect(await count("event_reminder_application")).toBe(0);
       expect(await count("event_reminder_device")).toBe(0);
       expect(await count("event_reminder_delivery_contact")).toBe(1);
       expect(await count("event_reminder_delivery_application")).toBe(0);
-      // A reminder without a channel would send nothing: the commit refuses it.
+      // A reminder without channel rows is fine now (its members' defaults), and a member's choice is theirs alone.
+      const { rows: added } = await sql<{ id: string }>`insert into event_reminder (item_id, offset_seconds)
+        values (${items[0]!.id}, 0) returning id`.execute(memory.database);
+      await sql`insert into event_reminder_device (event_reminder_id, account_id)
+        values (${added[0]!.id}, ${accountId})`.execute(memory.database);
       await expect(
-        sql`insert into event_reminder (item_id, offset_seconds) values (${items[0]!.id}, 0)`.execute(memory.database),
-      ).rejects.toThrow(/type rows/);
+        sql`insert into event_reminder_device (event_reminder_id, account_id)
+          values (${added[0]!.id}, ${accountId})`.execute(memory.database),
+      ).rejects.toThrow(/event_reminder_device_key/);
+      await sql`delete from account.account where id = ${accountId}`.execute(memory.database);
+      expect(await count("event_reminder_device")).toBe(0);
     } finally {
       await memory.close();
     }

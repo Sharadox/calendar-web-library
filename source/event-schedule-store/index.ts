@@ -2,7 +2,6 @@ import { sql, type Kysely } from "kysely";
 import { findRecurrenceEnd } from "@sharadox/calendar-web-library/recurrence-end";
 import type { EventSchedule } from "@sharadox/calendar-web-library/event-schedule/type";
 import type { EventDatabase } from "@sharadox/calendar-web-library/event-database/type";
-import { readReminderDefault } from "@sharadox/calendar-web-library/reminder-default";
 import type { EventRangeOptions, StoredEventSchedule } from "@sharadox/calendar-web-library/event-schedule-store/type";
 
 /** How far an all-day event's day may be from its UTC date anywhere on Earth: 14 hours, rounded up to a day. */
@@ -16,9 +15,8 @@ const scheduleTime = (time: Date, allDay: boolean) =>
 
 /**
  * Replaces an item's schedule rows with `schedule` (already checked): its time, all-day presence, rule, recurrence
- * end and exclusions; its reminders are matched (offsets gone are deleted with their sent records and channels, new
- * ones added with the default channels of the calendar's owner, `readReminderDefault`, the rest kept with their
- * channels so a reminder already sent isn't sent again). Run it inside the item's own transaction.
+ * end and exclusions; its reminders are matched (offsets gone are deleted with their sent records and members'
+ * channels, new ones added, the rest kept with theirs so a reminder already sent isn't sent again). Run it inside the item's own transaction.
  *
  * @example
  * await writeEventSchedule(transaction, itemId, schedule);
@@ -65,28 +63,12 @@ export async function writeEventSchedule(
   let removed = database.deleteFrom("event_reminder").where("item_id", "=", itemId);
   if (schedule.reminders.length > 0) removed = removed.where("offset_seconds", "not in", schedule.reminders);
   await removed.execute();
-  if (schedule.reminders.length > 0) {
-    // A new reminder starts from the default channels of its calendar's owner (every folder has exactly one), and
-    // gets them in the same statement: the commit refuses a reminder without a channel.
-    const { account_id } = await database
-      .selectFrom("item")
-      .innerJoin("folder_owner", "folder_owner.folder_id", "item.folder_id")
-      .select("folder_owner.account_id")
-      .where("item.id", "=", itemId)
-      .executeTakeFirstOrThrow();
-    const channels = await readReminderDefault(database, account_id);
-    const offsets = schedule.reminders.map((offset) => sql`(${itemId}, ${offset})`);
-    const channelRows = channels.map(
-      (channel) =>
-        sql`, ${sql.id(`added_${channel}`)} as (insert into ${sql.table(`event_reminder_${channel}`)} (event_reminder_id)
-          select id from added)`,
-    );
-    await sql`with added as (
-        insert into event_reminder (item_id, offset_seconds) values ${sql.join(offsets)}
-        on conflict (item_id, offset_seconds) do nothing returning id
-      )${sql.join(channelRows, sql``)}
-      select count(*) from added`.execute(database);
-  }
+  if (schedule.reminders.length > 0)
+    await database
+      .insertInto("event_reminder")
+      .values(schedule.reminders.map((offset) => ({ item_id: itemId, offset_seconds: offset })))
+      .onConflict((conflict) => conflict.columns(["item_id", "offset_seconds"]).doNothing())
+      .execute();
 }
 
 /** The full schedules of the given items, as stored (items without a schedule left out). */
