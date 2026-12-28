@@ -405,8 +405,9 @@ const leftCalendar = async () => {
     permission: { write: true, delete: false, share: false },
   });
   await folders("leaver").memberAccept({ folderId: family });
+  const lunch = await calendarOf("leaver").eventCreate(family, content("Lunch"), schedule("2027-01-04T12:00:00Z"));
   server.deleteMember("leaver");
-  return { server, owner, writer, family, dinner };
+  return { server, owner, writer, family, dinner, lunch };
 };
 
 /** What a refused promise threw. */
@@ -671,4 +672,63 @@ test("a 409 rotation it can't place stays as it came: the event's place or the c
   });
   expect(await thrown(another.eventCreate("family", content("A"), schedule("2027-01-05T09:00:00Z")))).toBe(other);
   expect(other).not.toHaveProperty("rotation");
+});
+
+test("an event written by a member whose account was deleted still opens: its keys stay with the calendar", async () => {
+  const { owner, writer, family, lunch } = await leftCalendar();
+  const range = { from: "2027-01-04T00:00:00Z", to: "2027-01-05T00:00:00Z" };
+  expect((await owner.eventList(range)).map((event) => event.content.title).sort()).toEqual(["Dinner", "Lunch"]);
+  expect((await writer.eventRead(lunch)).content.title).toBe("Lunch");
+  await owner.calendarRotate(family);
+  expect((await owner.eventRead(lunch)).content.title).toBe("Lunch");
+  expect(owner.eventUnverifiedRead()).toEqual([]);
+});
+
+test("an event that fails its check is never shown and never closes its calendar: eventUnverifiedRead lists it", async () => {
+  const { server, calendar } = await setUp();
+  const home = await calendar.calendarCreate({ name: "Home", color: "#000", description: "" });
+  const work = await calendar.calendarCreate({ name: "Work", color: "#000", description: "" });
+  const one = await calendar.eventCreate(home, content("One"), schedule("2027-01-04T09:00:00Z"));
+  const two = await calendar.eventCreate(home, content("Two"), schedule("2027-01-04T10:00:00Z"));
+  await calendar.eventCreate(home, content("Three"), schedule("2027-01-04T11:00:00Z"));
+  await calendar.eventCreate(work, content("Four"), schedule("2027-01-04T12:00:00Z"));
+  expect(calendar.eventUnverifiedRead()).toEqual([]);
+  server.swapItemVersions(one, two);
+  const range = { from: "2027-01-04T00:00:00Z", to: "2027-01-05T00:00:00Z" };
+  expect((await calendar.eventList(range)).map((event) => event.content.title).sort()).toEqual(["Four", "Three"]);
+  expect(calendar.eventUnverifiedRead()).toEqual([
+    { id: one, folderId: home },
+    { id: two, folderId: home },
+  ]);
+  // Read alone, it is refused as no event, like content of another shape.
+  await expect(calendar.eventRead(one)).rejects.toThrow(TypeError);
+  // The list read for one calendar only forgets the others' (they weren't read).
+  await calendar.eventList({ ...range, folderIds: [work] });
+  expect(calendar.eventUnverifiedRead()).toEqual([]);
+});
+
+test("a calendar's sharer whose account was deleted can't be named: the invitation stays without a sharer", async () => {
+  const server = createTestFolderServer();
+  const users = {
+    owner: await server.addAccount("owner"),
+    sharer: await server.addAccount("sharer"),
+    guest: await server.addAccount("guest"),
+  };
+  const folders = (user: keyof typeof users) =>
+    createFolderClient({
+      address: "https://calendar.example",
+      token: users[user].token,
+      fetch: server.fetch,
+      identity: users[user].identity,
+    });
+  const owner = createCalendarClient({ folderClient: folders("owner"), productId: "x" });
+  const guest = createCalendarClient({ folderClient: folders("guest"), productId: "x" });
+  const family = await owner.calendarCreate({ name: "Family", color: "#000", description: "" });
+  const all = { write: true, delete: true, share: true };
+  await folders("owner").memberAdd({ folderId: family, identifier: "sharer", permission: all });
+  await folders("sharer").memberAccept({ folderId: family });
+  await folders("sharer").memberAdd({ folderId: family, identifier: "guest", permission: all });
+  server.deleteMember("sharer");
+  const [pending] = await guest.calendarList();
+  await expect(guest.calendarSharerRead(pending!)).rejects.toThrow(TypeError);
 });

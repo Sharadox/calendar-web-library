@@ -1,6 +1,6 @@
 {
   "name": "@sharadox/calendar-web-library",
-  "version": "0.7.3",
+  "version": "0.8.0",
   "description": "End-to-end encrypted calendars: events, recurrence (RFC 5545), time zones, reminders, ICS import and export, and the calendar's views and editor.",
   "private": false,
   "license": "SEE LICENSE IN LICENSE.md",
@@ -76,8 +76,8 @@
   },
   "dependencies": {
     "@sharadox/database-web-library": "^0.9.0",
-    "@sharadox/encrypted-folder-web-library": "^0.7.1",
-    "@sharadox/end-to-end-encryption-web-library": "^0.5.1",
+    "@sharadox/encrypted-folder-web-library": "0.8.0-development.59",
+    "@sharadox/end-to-end-encryption-web-library": "0.6.0-development.39",
     "@sharadox/field-encryption-web-library": "^0.1.2",
     "@sharadox/icon-web-library": "^0.10.0",
     "@sharadox/interface-web-library": "^0.7.4",

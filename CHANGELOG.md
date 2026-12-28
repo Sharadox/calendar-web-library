@@ -2,6 +2,10 @@
 
 What changed in each version of `@sharadox/calendar-web-library`, newest first.
 
+## 0.8.0
+
+An event that fails its check never closes its calendar: it is left out of eventList and given by eventUnverifiedRead, shown by the new EventUnverifiedNotice as "N Events Can't Be Verified". Events of a member whose account was deleted still open (end-to-end-encryption-web-library 0.6, encrypted-folder-web-library 0.8); a sharer whose account was deleted can't be named.
+
 ## 0.7.3
 
 EventEditor renderReminder(offsetSeconds, index): a site's own content under each reminder row, for existing and new reminders (Sharadox Calendar's per-reminder channels); nothing unless given. Each row is now a data-reminder group holding the select, Remove and that content.

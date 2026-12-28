@@ -101,6 +101,11 @@ export type CalendarClient = {
    */
   calendarSharerRead: (calendar: Pick<Calendar, "id" | "inviter">) => Promise<CalendarSharer>;
   eventList: (input: { from: string; to: string; folderIds?: string[] }) => Promise<CalendarEventItem[]>;
+  /**
+   * The events the last `eventList` found failing their check (signed by no member's key, or a ciphertext that
+   * doesn't open), by id and calendar, never their content: show them as "Can't Be Verified". Deleted ones are left out.
+   */
+  eventUnverifiedRead: () => { id: string; folderId: string }[];
   eventRead: (eventId: string) => Promise<CalendarEventItem>;
   eventCreate: (folderId: string, content: EventContent, schedule: EventSchedule) => Promise<string>;
   eventWrite: (eventId: string, content: EventContent, schedule: EventSchedule) => Promise<void>;
