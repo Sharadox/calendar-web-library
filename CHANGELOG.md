@@ -2,6 +2,10 @@
 
 What changed in each version of `@sharadox/calendar-web-library`, newest first.
 
+## 0.5.0
+
+Reminder channels: each reminder reaches people by any mix of Contact Communication, Application Communication and Device Notification (reminder-channel), an account's default for new reminders (reminder-default, Contact Communication only until chosen), Web Push device subscriptions Encrypted on Our Servers (device-subscription), and per-channel delivery claims so a retry never repeats a channel (migration 0003-event-reminder-channel; existing reminders and deliveries keep the contact channel).
+
 ## 0.4.3
 
 failure-words: failureWords(error) says the account system's refusal (prohibition, authorization, authentication, closed) carried by a rejected change, in English and Portuguese (CALENDAR_WORDS.common.refused); every dialog uses it when its change callback rejects, the generic words otherwise. Pins encrypted-folder-web-library 0.5.0-may-enforce.33 and end-to-end-encryption-web-library 0.4.0-may-enforce.24 (FolderApiError's refusal), one copy each.

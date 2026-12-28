@@ -352,6 +352,52 @@ export const CALENDAR_WORDS = {
     passkey: { en: "Unlock With a Passkey", pt: "Desbloquear com uma Chave de Acesso" },
     recoveryPhrase: { en: "Use Your Recovery Phrase", pt: "Usar a Frase de Recuperação" },
   },
+  reminderChannel: {
+    title: { en: "How Reminders Reach You", pt: "Como os Lembretes Chegam até Si" },
+    description: {
+      en: "Choose how each reminder tells you an event is coming. Pick one way or several.",
+      pt: "Escolha como cada lembrete lhe diz que um evento se aproxima. Escolha uma forma ou várias.",
+    },
+    defaultTitle: { en: "Default Reminder Channels", pt: "Canais Predefinidos dos Lembretes" },
+    defaultDescription: {
+      en: "New reminders start with these channels. Reminders you already have keep their own.",
+      pt: "Os novos lembretes começam com estes canais. Os lembretes que já tem mantêm os seus.",
+    },
+    contact: { en: "Contact Communication", pt: "Comunicação por Contacto" },
+    contactDescription: {
+      en: "An email to the Contacts of your account.",
+      pt: "Um email para os Contactos da sua conta.",
+    },
+    application: { en: "Application Communication", pt: "Comunicação na Aplicação" },
+    applicationDescription: {
+      en: "A Communication in your account, shown in the bell at the top of the page.",
+      pt: "Uma Comunicação na sua conta, mostrada no sino no topo da página.",
+    },
+    device: { en: "Device Notification", pt: "Notificação no Dispositivo" },
+    deviceDescription: {
+      en: "A notification on the devices you allowed, such as this browser or your phone.",
+      pt: "Uma notificação nos dispositivos que permitiu, como este navegador ou o seu telemóvel.",
+    },
+    channelRequired: {
+      en: "Choose at least one channel, or the reminder reaches no one.",
+      pt: "Escolha pelo menos um canal, ou o lembrete não chega a ninguém.",
+    },
+    devicesTitle: { en: "Devices", pt: "Dispositivos" },
+    devicesDescription: {
+      en: "The devices that show your Device Notifications. Remove one to stop its notifications.",
+      pt: "Os dispositivos que mostram as suas Notificações no Dispositivo. Remova um para parar as suas notificações.",
+    },
+    deviceAdd: { en: "Allow This Device", pt: "Permitir Este Dispositivo" },
+    deviceDelete: { en: "Remove Device", pt: "Remover Dispositivo" },
+    devicesNone: {
+      en: "No devices yet. Allow this one to get Device Notifications here.",
+      pt: "Ainda sem dispositivos. Permita este para receber aqui as Notificações no Dispositivo.",
+    },
+    deviceDenied: {
+      en: "This browser blocked notifications. Allow them in its settings, then try again.",
+      pt: "Este navegador bloqueou as notificações. Permita-as nas definições dele e tente de novo.",
+    },
+  },
 } as const;
 
 /**

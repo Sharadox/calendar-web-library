@@ -208,6 +208,15 @@ and the audit columns (the actor is the `<schema>.actor` setting, as the folder 
 | `event_reminder_sent`        | `event_reminder_id`, `occurrence_starts_at` (unique pair)                             |
 | `event_reminder_delivery`    | `event_reminder_id`, `occurrence_starts_at`, `account_id` (unique): who got it        |
 
+Migration `0003-event-reminder-channel` adds the channels (presence tables, `createTypeTable`):
+
+| Table                                                                                                      | Columns                                                                                                                                                                                            |
+| ---------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `event_reminder_contact`, `event_reminder_application`, `event_reminder_device`                            | `event_reminder_id` (unique): the reminder goes by that channel; at least one per reminder, checked at commit; reminders made before got `contact`                                                 |
+| `event_reminder_default_contact`, `event_reminder_default_application`, `event_reminder_default_device`    | `account_id` (unique, `accountTable`): the account's default for new reminders; none: Contact Communication only                                                                                   |
+| `event_reminder_delivery_contact`, `event_reminder_delivery_application`, `event_reminder_delivery_device` | `event_reminder_delivery_id` (unique): the channel that delivery was made by; at least one per delivery; deliveries made before got `contact`                                                      |
+| `device_subscription`                                                                                      | `account_id`, `endpoint_ciphertext`, `endpoint_index` (unique blind index), `p256dh_ciphertext`, `auth_ciphertext`, `label_ciphertext`: a device's Web Push subscription, Encrypted on Our Servers |
+
 #### `event-migration`, `event-migrate`
 
 - `createEventMigrations({ schema, actorTable?, accountTable? }): Migration[]`, `EVENT_MIGRATION_TABLE` (`event_migration`),
@@ -229,7 +238,7 @@ and the audit columns (the actor is the `<schema>.actor` setting, as the folder 
 #### `reminder-due`, `reminder-sent`, `reminder-delivery`
 
 - `listDueReminders(database, { from, to, limit? }): DueReminder[]`: each reminder due in [`from`, `to`) not yet
-  marked sent: `{ eventReminderId, itemId, folderId, occurrenceStartsAt, remindAt, offsetSeconds, timeZone, allDay, accountIds }`
+  marked sent: `{ eventReminderId, itemId, folderId, occurrenceStartsAt, remindAt, offsetSeconds, timeZone, allDay, accountIds, channels }`
   (the folder's accepted member accounts), so a site can send "You have an event at 14:00" without the title. No
   email is sent here: that's the site's job.
 - `markReminderSent(database, { eventReminderId, occurrenceStartsAt }): boolean`: true when this call marked it;
@@ -239,6 +248,41 @@ and the audit columns (the actor is the `<schema>.actor` setting, as the folder 
   once their message is accepted, and skip those already done, so a retry after a failure part way through the
   members sends only to those still waiting. The rows go with the item and with the account (`accountTable`,
   `account.account` by default).
+
+#### `reminder-channel`, `reminder-default`
+
+A reminder reaches people by any mix of three channels (`ReminderChannel`): `contact`, Contact Communication (an
+email to their Contacts, the only way before channels); `application`, Application Communication (the account
+system's Communications, in the bell); `device`, Device Notification (Web Push to the devices they allowed). Channels
+are Not Encrypted: the server reads them to send.
+
+- `REMINDER_CHANNELS` (`["contact", "application", "device"]`, the order they're always listed in) and
+  `checkReminderChannels(channels): ReminderChannel[]` (each known, once, in that order; throws for none at all).
+- `setReminderChannels(database, { itemId, offsetSeconds, channels }): boolean` (false: no such reminder) and
+  `readReminderChannels(database, itemIds): Map<itemId, { offsetSeconds, channels }[]>`. The site checks the
+  caller may write or read the event first.
+- `setReminderDefault(database, accountId, channels)` and `readReminderDefault(database, accountId): ReminderChannel[]`
+  (`["contact"]` until the account chooses). `writeEventSchedule` gives each new reminder the default of its
+  calendar's owner; a reminder kept keeps its own channels.
+- `listDueReminders` gives each reminder's `channels`; `markReminderDelivered` and `listReminderDeliveries` take a
+  `channel` (`contact` when left out, so today's calls still work), so a retry never repeats a channel.
+- Building blocks: `readChannelsByReminder(database, eventReminderIds)`, `writeChannelRows`, `inTransaction`.
+
+#### `device-subscription`
+
+Each takes `{ keyring, schema? }` (field-encryption-web-library's `FieldKeyring`; `calendar` by default): the
+endpoint, keys and label are Encrypted on Our Servers, in the columns `deviceSubscriptionColumns(schema)` names
+(`<schema>.device_subscription.endpoint`, `.p256dh`, `.auth`, `.label`).
+
+- `addDeviceSubscription(database, context, { accountId, endpoint, p256dh, auth, label }): string` (the id): an https
+  endpoint, `p256dh` and `auth` base64url as `PushSubscription.toJSON()` gives them, a label of 1 to 100 characters.
+  The same endpoint again updates its row (and moves it to the account that gave it last). A refusal names the
+  fields, never the values.
+- `listDeviceSubscriptions(database, context, accountId): { id, label, createdAt }[]`, oldest first: never the keys.
+- `readDevicePushSubscriptions(database, context, accountId): { id, endpoint, p256dh, auth }[]`: for a Web Push
+  sender, server only.
+- `deleteDeviceSubscription(database, { accountId, id }): boolean` (only the account's own) and
+  `deleteDeviceSubscriptionByEndpoint(database, context, endpoint): boolean` (for a push answer of 404 or 410).
 
 #### `event-database`, `test-event-database`
 

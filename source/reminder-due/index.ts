@@ -2,6 +2,7 @@ import { sql, type Kysely } from "kysely";
 import { Temporal } from "@sharadox/calendar-web-library/temporal";
 import { expandRecurrence } from "@sharadox/calendar-web-library/recurrence-expand";
 import { readEventSchedules } from "@sharadox/calendar-web-library/event-schedule-store";
+import { readChannelsByReminder } from "@sharadox/calendar-web-library/reminder-channel";
 import type { EventDatabase } from "@sharadox/calendar-web-library/event-database/type";
 import type { DueReminder, DueReminderOptions } from "@sharadox/calendar-web-library/reminder-due/type";
 
@@ -17,8 +18,9 @@ const dateRange = (from: number, to: number) => ({
  * Every reminder due in [`from`, `to`) that hasn't been marked sent, earliest first, at most `limit`: each
  * occurrence of each event (recurrences expanded in the event's own zone, exclusions left out, events in the trash
  * skipped) whose start minus the reminder's offset falls in the window, with the folder's accepted member accounts
- * (not invitations, not former members, not artificial-intelligence Accesses). A site runs it every few minutes,
- * marks each with `markReminderSent`, and sends "You have an event at 14:00" without the title.
+ * (not invitations, not former members, not artificial-intelligence Accesses) and the reminder's channels. A site
+ * runs it every few minutes, marks each with `markReminderSent`, and sends "You have an event at 14:00" without the
+ * title, by each channel.
  *
  * @example
  * for (const due of await listDueReminders(database, { from: lastRun, to: now })) {
@@ -65,7 +67,7 @@ export async function listDueReminders(
   if (candidates.length === 0) return [];
   const schedules = await readEventSchedules(database, [...new Set(candidates.map(({ itemId }) => itemId))]);
 
-  const due: Omit<DueReminder, "accountIds">[] = [];
+  const due: Omit<DueReminder, "accountIds" | "channels">[] = [];
   for (const candidate of candidates) {
     const schedule = schedules.get(candidate.itemId)!;
     const offset = candidate.offsetSeconds * 1000;
@@ -127,8 +129,12 @@ export async function listDueReminders(
     )
     .orderBy("folder_member_account.account_id")
     .execute();
+  const channels = await readChannelsByReminder(database, [
+    ...new Set(waiting.map(({ eventReminderId }) => eventReminderId)),
+  ]);
   return waiting.map((reminder) => ({
     ...reminder,
+    channels: channels.get(reminder.eventReminderId)!,
     occurrenceStartsAt: reminder.occurrenceStartsAt.replace(".000Z", "Z"),
     remindAt: reminder.remindAt.replace(".000Z", "Z"),
     accountIds: members.filter(({ folderId }) => folderId === reminder.folderId).map(({ accountId }) => accountId),
