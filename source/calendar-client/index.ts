@@ -12,7 +12,7 @@ import type {
   CalendarEventItem,
 } from "@sharadox/calendar-web-library/calendar-client/type";
 import { FolderApiError } from "@sharadox/end-to-end-encryption-web-library/folder-api-error";
-import type { Item } from "@sharadox/end-to-end-encryption-web-library/folder-client/type";
+import type { Item, UnverifiedItem } from "@sharadox/end-to-end-encryption-web-library/folder-client/type";
 
 const DAY = 86_400_000;
 
@@ -20,7 +20,8 @@ const DAY = 86_400_000;
  * An item as an event, or null when it isn't one (content of another shape, or no schedule). The schedule isn't
  * signed, so it is checked here like any data from the server.
  */
-function eventOf(item: Item): CalendarEventItem | null {
+function eventOf(item: Item | UnverifiedItem): CalendarEventItem | null {
+  if (!item.verified) return null;
   const content = eventContentSchema.safeParse(item.content);
   if (!content.success || !isEventSchedule(item.readable)) return null;
   return {
@@ -51,7 +52,10 @@ function touches(schedule: EventSchedule, from: string, to: string): boolean {
  * before it is sent. `eventList` reads each folder's items and keeps the events touching the range; `icsImport`
  * skips events whose UID is already in the folder; `icsExport` writes the folder's events (trash left out);
  * `calendarPersonalEnsure` gives the account's default calendar, made once however many tabs ask at the same time;
- * `calendarSharerRead` names who invited this account to a calendar, with the inviter's fingerprint.
+ * `calendarSharerRead` names who invited this account to a calendar, with the inviter's fingerprint (refused when the
+ * inviter's account was deleted). An event that fails its check (end-to-end-encryption-web-library's `UnverifiedItem`:
+ * signed by no member's key, or a ciphertext that doesn't open) is never shown and never closes its calendar:
+ * `eventUnverifiedRead` gives those the last `eventList` found, to show as "Can't Be Verified".
  *
  * @example
  * const calendar = createCalendarClient({ folderClient, productId: "-//Example//Calendar//EN" });
@@ -70,6 +74,8 @@ export function createCalendarClient({
   /** The calendars as last read here, and the calendar of each event read or made here: to mark a refused write. */
   const known = new Map<string, Calendar>();
   const placedEvents = new Map<string, string>();
+  /** The items of the calendars last listed here that failed their check, by calendar. */
+  const unverified = new Map<string, { id: string; folderId: string }[]>();
   const calendarList = async (): Promise<Calendar[]> => {
     const calendars = (await folderClient.folderList()).flatMap((folder) => {
       const metadata = calendarMetadataSchema.safeParse(folder.metadata);
@@ -98,16 +104,19 @@ export function createCalendarClient({
 
   const folderEvents = async (folderId: string): Promise<CalendarEventItem[]> => {
     const events: CalendarEventItem[] = [];
+    const failed: { id: string; folderId: string }[] = [];
     let cursor: string | undefined;
     do {
       const page = await folderClient.itemList({ folderId, cursor, limit: pageSize });
       for (const item of page.items) {
         placedEvents.set(item.id, item.folderId);
+        if (!item.verified && !item.deleted) failed.push({ id: item.id, folderId: item.folderId });
         const event = eventOf(item);
         if (event && !event.deleted) events.push(event);
       }
       cursor = page.nextCursor ?? undefined;
     } while (cursor !== undefined);
+    unverified.set(folderId, failed);
     return events;
   };
 
@@ -188,16 +197,20 @@ export function createCalendarClient({
       const member =
         members.find((entry) => entry.id === inviter.memberId) ??
         members.find((entry) => entry.signingPublicKey === inviter.signingPublicKey);
-      if (!member) throw new TypeError(`no member of calendar ${id} holds its inviter's key`);
+      // An inviter whose account was deleted is anonymous: it can't be named, so the invitation can't be accepted.
+      if (!member || member.identifier === null)
+        throw new TypeError(`no member of calendar ${id} holds its inviter's key`);
       return { identifier: member.identifier, fingerprint: inviter.fingerprint };
     },
     eventList: async ({ from, to, folderIds }) => {
       const folders = folderIds
         ? await calendarList().then((calendars) => folderIds.map((folderId) => calendarFind(calendars, folderId).id))
         : (await calendarList()).filter(({ invitation }) => !invitation).map(({ id }) => id);
+      unverified.clear();
       const events = (await Promise.all(folders.map(folderEvents))).flat();
       return events.filter(({ schedule }) => touches(schedule, from, to));
     },
+    eventUnverifiedRead: () => [...unverified.values()].flat(),
     eventRead: async (eventId) => {
       const item = await folderClient.itemRead({ itemId: eventId });
       placedEvents.set(item.id, item.folderId);
