@@ -39,3 +39,14 @@ test("anything else keeps the generic words: no refusal, an unknown one, another
   ])
     expect(failureWords(error)).toBe(CALENDAR_WORDS.common.failed);
 });
+
+test("a write refused while the folder waits for its new key says so: renew it (a member who shares) or wait for it", () => {
+  const pending = (rotation: unknown) => Object.assign(new FolderApiError(409, "conflict"), { rotation });
+  expect(failureWords(pending("renew"))).toBe(CALENDAR_WORDS.rotation.refused.renew);
+  expect(failureWords(pending("wait"))).toBe(CALENDAR_WORDS.rotation.refused.wait);
+  // Anything else marked stays generic: another value, or another status.
+  expect(failureWords(pending(true))).toBe(CALENDAR_WORDS.common.failed);
+  expect(failureWords(Object.assign(new FolderApiError(403, "forbidden"), { rotation: "wait" }))).toBe(
+    CALENDAR_WORDS.common.failed,
+  );
+});

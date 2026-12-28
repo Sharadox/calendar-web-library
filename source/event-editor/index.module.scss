@@ -8,6 +8,17 @@
   width: 100%;
   min-width: 0;
 }
+:where(.editable) {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 24px;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
 :where(.fields) {
   display: flex;
   flex-direction: column;

@@ -57,3 +57,21 @@ test("names the reminders' three channels, each with a sentence saying what it i
   ])
     expect(description! in words, title).toBe(true);
 });
+
+test("names a folder's key rotation: the sharer's notice and Renew Key, the waiting member's notice, and the refusals", () => {
+  const words = CALENDAR_WORDS.rotation;
+  expect(words.renewTitle).toEqual({ en: "Someone Left This Folder", pt: "Alguém Saiu Desta Pasta" });
+  expect(words.renewDescription).toEqual({
+    en: "Give it a new key so they can't read anything added next.",
+    pt: "Dê-lhe uma nova chave para que não leia nada do que for adicionado a seguir.",
+  });
+  expect(words.renew).toEqual({ en: "Renew Key", pt: "Renovar Chave" });
+  expect(words.waitingTitle).toEqual({ en: "Waiting for a New Key", pt: "À Espera de uma Nova Chave" });
+  expect(words.waitingDescription).toEqual({
+    en: "Someone left this folder. You can read it, and you can add to it again once a member who shares it renews its key.",
+    pt: "Alguém saiu desta pasta. Pode lê-la, e poderá voltar a adicionar quando um membro que a partilha renovar a sua chave.",
+  });
+  expect(say(words.renewed, "en")).toBe("Key renewed.");
+  expect(say(words.refused.renew, "en")).toMatch(/renew its key/);
+  expect(say(words.refused.wait, "pt")).toMatch(/renovar a sua chave/);
+});

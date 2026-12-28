@@ -2,6 +2,10 @@
 
 What changed in each version of `@sharadox/calendar-web-library`, newest first.
 
+## 0.7.0
+
+Folder key rotation: calendarRotate gives a calendar its new key once a member's account or Access was deleted; writes refused meanwhile are marked rotation (renew or wait) and said by failureWords; CalendarRotationNotice (Someone Left This Folder with Renew Key, or Waiting for a New Key); EventEditor readOnly and notice. encrypted-folder-web-library 0.6.0 and end-to-end-encryption-web-library 0.5.0.
+
 ## 0.6.0
 
 Reminder channels per member: each member chooses how a reminder reaches them (setReminderChannels and clearReminderChannels with accountId; readReminderChannels({ itemIds, accountId }) gives the effective channels and whether they are the member's own); a member with no choice gets their account default, else Contact Communication. listDueReminders gives members: { accountId, channels }[] (readMemberReminderChannels); writeEventSchedule no longer copies a default. Migration 0003-event-reminder-channel amended in place before any database ran it: event_reminder_contact/_application/_device key on (event_reminder_id, account_id), with no at-least-one check and no backfill.

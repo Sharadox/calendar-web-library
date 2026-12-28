@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { EncryptionBadgeWords } from "@sharadox/interface-web-library/encryption-badge/type";
 import type { CalendarLocale } from "@sharadox/calendar-web-library/calendar-words/type";
 
@@ -62,6 +63,13 @@ export interface EventEditorProperties {
   /** Deletes the existing event (the scope as for saving): true once deleted. */
   onDelete?: (scope: EventEditScope | null) => Promise<boolean>;
   onClose: () => void;
+  /**
+   * Shows the event without letting it change (its calendar waits for a new key, and this member can't give it):
+   * every field, Save and Delete disabled; Cancel still closes.
+   */
+  readOnly?: boolean;
+  /** Shown above the event: calendar-rotation-notice's card while its calendar waits for a new key. */
+  notice?: ReactNode;
   /** The encryption badges' words (interface-web-library's `ENCRYPTION_BADGE_WORDS` in the reader's language unless told). */
   encryptionWords?: EncryptionBadgeWords;
 }

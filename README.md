@@ -151,6 +151,12 @@ const { events, skipped } = parseIcs(text, { timeZone: "Europe/Lisbon" });
     `default`, true only on the caller's own default), `calendarCreate(metadata, { default? }): id` (with
     `default: true` the account's default calendar, at most one: another is refused with a `FolderApiError` of
     status 409 and reason `default-exists`), `calendarRename(folderId, metadata)`, `calendarDelete(folderId)`;
+  - `calendarRotate(folderId)`: a calendar whose `rotation` is pending (a member's account or Access was deleted:
+    encrypted-folder-web-library's migration `0004-member-delete-rotation`) gets its new key, given by a member who
+    may share (`permission.share`; folder-client's `folderRotate`); a 409 conflict when nothing is pending. Until
+    then the folder server refuses creating, writing and moving events into it with a 409 conflict, which the client
+    throws marked `rotation`: `"renew"` when this account may share the calendar, `"wait"` when it can't
+    (`CalendarRotationRefusal`; `failureWords` says each). Reading, deleting and restoring go on;
   - `calendarPersonalEnsure({ metadata }): Calendar`: the account's default ("Personal") calendar, made with
     `metadata` on the first visit and returned as it is afterwards; made only once even when two tabs or devices ask
     at the same time (the one refused with `default-exists` reads the list again and returns the default). Any other
@@ -321,6 +327,7 @@ weekStart)`.
 - **`failure-words`** `failureWords(error)`: the words for a change that failed. A thrown error carrying the account
   system's `refusal` (end-to-end-encryption-web-library 0.4's `FolderApiError`: `prohibition`, `authorization`,
   `authentication`, `closed`) gets its own words (`CALENDAR_WORDS.common.refused`), anything else "That didn't work".
+  A 409 marked `rotation` by the calendar client (`renew` or `wait`) gets `CALENDAR_WORDS.rotation.refused`'s.
   Every dialog uses it for a change callback that rejects: a site rejects with the error to have it said.
 - **`calendar-words`** `CALENDAR_WORDS`, `say(text, locale)`, `intlLocale(locale)` (`en-US`, `pt-PT`); types
   `CalendarLocale`, `CalendarText`.
@@ -363,7 +370,7 @@ className? })`: the coming days (30) with something on them, grouped by day, eac
 #### The event editor
 
 - **`event-editor`** `EventEditor({ open, locale, event, existing, recurring?, calendars, timeZones?, today?,
-weekStart?, onSave, onDelete?, onClose, encryptionWords? })`: a dialog with Title, Place, Notes and Guests (badge
+weekStart?, onSave, onDelete?, onClose, readOnly?, notice?, encryptionWords? })`: a dialog with Title, Place, Notes and Guests (badge
   `end-to-end`), All Day, Starts, Ends, Time Zone and Repeat (badge `none`, with "Event times stay readable so we can
   send your reminders."), Reminders (`none`, with its own reason: "Reminder emails show only the time, never the
   event."), and Calendar (`none`: "The server knows which calendar an event is in, never the
@@ -372,7 +379,7 @@ weekStart?, onSave, onDelete?, onClose, encryptionWords? })`: a dialog with Titl
   `EventSchedule` shapes, plus the calendar); the editor gives one back to `onSave(draft, scope)`, which answers true
   once saved (false keeps the editor open as typed). Errors show as soon as a value is wrong (an end before the
   start, a missing date or time, a Custom weekly rule without days, a guest's email that isn't one or is already
-  listed); Save and Delete show a spinner, then a notification. For an existing repeating event (`recurring`), Save
+  listed); Save and Delete show a spinner, then a notification. `readOnly` shows the event without letting it change (every field, Save and Delete disabled; Cancel closes), with `notice` (a node, such as `CalendarRotationNotice`) above it. For an existing repeating event (`recurring`), Save
   and Delete first ask This Event or All Events (`scope` `"this"` or `"all"`, null otherwise). Each opening starts
   again from `event`.
 - **`repeat-rule`** `repeatRule(choice, startDate)` → an RRULE value or null; `repeatChoice(rule, startDate)` → the
@@ -430,6 +437,12 @@ onMemberSet, onMemberRemove, onClose })`: Find an Account by Identifier (never b
 })`: choose an .ics file (checked at once), pick the calendar, Import (`onImport(file, calendarId)` answering an
   `ImportSummary` `{ imported, skipped: { reason, line }[] }`, ics-parse's, or null), then the summary: imported, and
   each skipped event's line and reason, every `IcsSkipReason` translated (never shown raw).
+- **`calendar-rotation-notice`** `CalendarRotationNotice({ locale, calendar: { name, color }, onRenew?, className? })`:
+  the card a calendar shows while it waits for a new key (`Calendar.rotation`). With `onRenew` (for a member who may
+  share: `calendarRotate`, then the calendars read again) it says "Someone Left This Folder" with Renew Key, a
+  spinner on the button while it runs and a notification of the result (a refusal said by `failureWords`); without
+  it, "Waiting for a New Key" (reads go on; the site disables every write to that calendar, and gives the
+  `EventEditor` `readOnly` with this card as its `notice`).
 - **`calendar-locked`** `CalendarLocked({ locale, onPasskeyUnlock?, onRecoveryPhraseUse, pending?, className? })`:
   "Your Data Is Locked", why, and the two ways to open it (Unlock With a Passkey, Use Your Recovery Phrase), passed
   in: the unlock itself is the encryption library's.

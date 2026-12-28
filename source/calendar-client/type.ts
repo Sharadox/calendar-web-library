@@ -15,6 +15,7 @@ export type CalendarFolderClient = Pick<
   | "folderCreate"
   | "folderRename"
   | "folderDelete"
+  | "folderRotate"
   | "itemList"
   | "itemRead"
   | "itemCreate"
@@ -44,6 +45,12 @@ export type CalendarClientOptions = {
  */
 export type Calendar = Omit<Folder, "metadata"> & { metadata: CalendarMetadata };
 
+/**
+ * How a write refused during a key rotation is marked (`rotation` on the thrown `FolderApiError`): `renew` when this
+ * account may share the calendar (it can give the key: `calendarRotate`), `wait` when it can't.
+ */
+export type CalendarRotationRefusal = "renew" | "wait";
+
 /** What `calendarCreate` takes besides the metadata: whether the calendar is the account's default. */
 export type CalendarCreateOptions = { default?: boolean };
 
@@ -62,7 +69,11 @@ export type CalendarEventItem = {
  */
 export type IcsImportResult = { created: string[]; duplicates: number; skipped: IcsSkip[] };
 
-/** The calendar client: calendars and events over the folder API, encrypted and checked inside. */
+/**
+ * The calendar client: calendars and events over the folder API, encrypted and checked inside. A write refused with
+ * a 409 conflict while its calendar waits for a new key throws the `FolderApiError` marked with `rotation`
+ * (`CalendarRotationRefusal`), which `failureWords` says plainly.
+ */
 export type CalendarClient = {
   calendarList: () => Promise<Calendar[]>;
   /**
@@ -78,6 +89,11 @@ export type CalendarClient = {
   calendarPersonalEnsure: (input: { metadata: CalendarMetadata }) => Promise<Calendar>;
   calendarRename: (folderId: string, metadata: CalendarMetadata) => Promise<void>;
   calendarDelete: (folderId: string) => Promise<void>;
+  /**
+   * Gives a calendar whose `rotation` is pending (a member's account or Access was deleted) its new key, as a member
+   * who may share (`permission.share`): writes work again for everyone. A 409 conflict when nothing is pending.
+   */
+  calendarRotate: (folderId: string) => Promise<void>;
   /**
    * Who shared a calendar with this account, for `CalendarInvitationDialog`: the member who invited it (by the
    * inviter's `memberId`, else by its signing key) with the inviter's own fingerprint, never the owner's. Throws a

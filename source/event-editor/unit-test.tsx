@@ -436,3 +436,28 @@ test("opening again starts from the event given", async () => {
   view.rerender(again(true, "Lunch"));
   await waitFor(() => expect(field("Title").value).toBe("Lunch"));
 });
+
+test("read-only (its calendar waits for a new key): the notice shows above the event, which can't be changed, saved or deleted", async () => {
+  const { onSave, onDelete, onClose } = editor({
+    existing: true,
+    readOnly: true,
+    notice: <p>Waiting for a New Key</p>,
+  });
+  expect(within(dialog()).getByText("Waiting for a New Key")).toBeTruthy();
+  expect(field("Title").value).toBe("Dentist");
+  // Every field sits in a disabled fieldset (the browser disables them all; happy-dom doesn't say so).
+  expect(field("Title").closest("fieldset[disabled]")).toBeTruthy();
+  const saveButton = within(dialog()).getByRole("button", { name: "Save" }) as HTMLButtonElement;
+  const deleteButton = within(dialog()).getByRole("button", { name: "Delete" }) as HTMLButtonElement;
+  expect(saveButton.disabled).toBe(true);
+  expect(deleteButton.disabled).toBe(true);
+  // Even submitted by other means, nothing is sent.
+  await act(async () => {
+    fireEvent.submit(saveButton.closest("form")!);
+  });
+  expect(onSave).not.toHaveBeenCalled();
+  expect(onDelete).not.toHaveBeenCalled();
+  // Reading stays: Cancel closes it.
+  fireEvent.click(within(dialog()).getByRole("button", { name: "Cancel" }));
+  expect(onClose).toHaveBeenCalled();
+});
