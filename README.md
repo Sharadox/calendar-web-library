@@ -373,7 +373,7 @@ className? })`: the coming days (30) with something on them, grouped by day, eac
 #### The event editor
 
 - **`event-editor`** `EventEditor({ open, locale, event, existing, recurring?, calendars, timeZones?, today?,
-weekStart?, onSave, onDelete?, onClose, readOnly?, notice?, encryptionWords? })`: a dialog with Title, Place, Notes and Guests (badge
+weekStart?, onSave, onDelete?, onClose, readOnly?, notice?, renderReminder?, encryptionWords? })`: a dialog with Title, Place, Notes and Guests (badge
   `end-to-end`), All Day, Starts, Ends, Time Zone and Repeat (badge `none`, with "Event times stay readable so we can
   send your reminders."), Reminders (`none`, with its own reason: "Reminder emails show only the time, never the
   event."), and Calendar (`none`: "The server knows which calendar an event is in, never the
@@ -382,7 +382,7 @@ weekStart?, onSave, onDelete?, onClose, readOnly?, notice?, encryptionWords? })`
   `EventSchedule` shapes, plus the calendar); the editor gives one back to `onSave(draft, scope)`, which answers true
   once saved (false keeps the editor open as typed). Errors show as soon as a value is wrong (an end before the
   start, a missing date or time, a Custom weekly rule without days, a guest's email that isn't one or is already
-  listed); Save and Delete show a spinner, then a notification. `readOnly` shows the event without letting it change (every field, Save and Delete disabled; Cancel closes), with `notice` (a node, such as `CalendarRotationNotice`) above it. For an existing repeating event (`recurring`), Save
+  listed); Save and Delete show a spinner, then a notification. `readOnly` shows the event without letting it change (every field, Save and Delete disabled; Cancel closes), with `notice` (a node, such as `CalendarRotationNotice`) above it. `renderReminder(offsetSeconds, index)` shows a node under each reminder row, for existing and new reminders alike (Sharadox Calendar's per-reminder channels); nothing unless given. For an existing repeating event (`recurring`), Save
   and Delete first ask This Event or All Events (`scope` `"this"` or `"all"`, null otherwise). Each opening starts
   again from `event`.
 - **`repeat-rule`** `repeatRule(choice, startDate)` → an RRULE value or null; `repeatChoice(rule, startDate)` → the

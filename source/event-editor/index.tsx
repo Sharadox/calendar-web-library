@@ -128,6 +128,7 @@ function draftOf(form: FormState): EventDraft {
  * with its own: reminder emails show only the time); and its
  * Calendar. Every field carries its encryption badge (interface-web-library's `EncryptionBadge`, compact, beside it). Errors show as soon as a value is wrong; Save and
  * Delete show a spinner, then a notification. A repeating event asks This Event or All Events first.
+ * `renderReminder` shows a site's own content under each reminder row (given its offset and place).
  *
  * @example
  * <EventEditor open locale="en" event={draft} existing={false} calendars={calendars} onSave={save} onClose={close} />
@@ -159,6 +160,7 @@ function EditorForm({
   onClose,
   readOnly = false,
   notice,
+  renderReminder,
   encryptionWords = ENCRYPTION_BADGE_WORDS[locale],
 }: EventEditorProperties) {
   const words = CALENDAR_WORDS.editor;
@@ -577,27 +579,30 @@ function EditorForm({
                       <p className={styles.sentence}>{say(words.remindersNone, locale)}</p>
                     )}
                     {form.reminders.map((offset, index) => (
-                      <div key={index} className={styles.adding}>
-                        <Select
-                          label={`${say(words.reminder, locale)} ${index + 1}`}
-                          options={reminderOptions(offset)}
-                          value={String(offset)}
-                          onChange={(value) =>
-                            change({
-                              reminders: form.reminders.map((other, at) => (at === index ? Number(value) : other)),
-                            })
-                          }
-                        />
-                        <ButtonGroup>
-                          <Button
-                            look="plain"
-                            icon="trash"
-                            aria-label={say(words.reminderRemove, locale)}
-                            onClick={() => change({ reminders: form.reminders.filter((_, at) => at !== index) })}
-                          >
-                            {say(common.remove, locale)}
-                          </Button>
-                        </ButtonGroup>
+                      <div key={index} className={styles.reminder} data-reminder={index}>
+                        <div className={styles.adding}>
+                          <Select
+                            label={`${say(words.reminder, locale)} ${index + 1}`}
+                            options={reminderOptions(offset)}
+                            value={String(offset)}
+                            onChange={(value) =>
+                              change({
+                                reminders: form.reminders.map((other, at) => (at === index ? Number(value) : other)),
+                              })
+                            }
+                          />
+                          <ButtonGroup>
+                            <Button
+                              look="plain"
+                              icon="trash"
+                              aria-label={say(words.reminderRemove, locale)}
+                              onClick={() => change({ reminders: form.reminders.filter((_, at) => at !== index) })}
+                            >
+                              {say(common.remove, locale)}
+                            </Button>
+                          </ButtonGroup>
+                        </div>
+                        {renderReminder?.(offset, index)}
                       </div>
                     ))}
                     <ButtonGroup>
