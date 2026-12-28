@@ -352,6 +352,36 @@ export const CALENDAR_WORDS = {
     passkey: { en: "Unlock With a Passkey", pt: "Desbloquear com uma Chave de Acesso" },
     recoveryPhrase: { en: "Use Your Recovery Phrase", pt: "Usar a Frase de Recuperação" },
   },
+  /**
+   * A folder's key rotation: a member's account or Access was deleted, so the calendar needs a new key before anything
+   * is added. A member who may share renews it (`renew…`); the others read and wait (`waiting…`). `refused`: a write
+   * the server refused meanwhile (`failureWords`).
+   */
+  rotation: {
+    renewTitle: { en: "Someone Left This Folder", pt: "Alguém Saiu Desta Pasta" },
+    renewDescription: {
+      en: "Give it a new key so they can't read anything added next.",
+      pt: "Dê-lhe uma nova chave para que não leia nada do que for adicionado a seguir.",
+    },
+    renew: { en: "Renew Key", pt: "Renovar Chave" },
+    renewing: { en: "Renewing…", pt: "A renovar…" },
+    renewed: { en: "Key renewed.", pt: "Chave renovada." },
+    waitingTitle: { en: "Waiting for a New Key", pt: "À Espera de uma Nova Chave" },
+    waitingDescription: {
+      en: "Someone left this folder. You can read it, and you can add to it again once a member who shares it renews its key.",
+      pt: "Alguém saiu desta pasta. Pode lê-la, e poderá voltar a adicionar quando um membro que a partilha renovar a sua chave.",
+    },
+    refused: {
+      renew: {
+        en: "Someone left this folder: renew its key, then try again.",
+        pt: "Alguém saiu desta pasta: renove a sua chave e tente novamente.",
+      },
+      wait: {
+        en: "Someone left this folder: you can add to it again once a member who shares it renews its key.",
+        pt: "Alguém saiu desta pasta: poderá voltar a adicionar quando um membro que a partilha renovar a sua chave.",
+      },
+    },
+  },
   reminderChannel: {
     title: { en: "How Reminders Reach You", pt: "Como os Lembretes Chegam até Si" },
     description: {

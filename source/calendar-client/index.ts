@@ -103,13 +103,38 @@ export function createCalendarClient({
     return events;
   };
 
+  /**
+   * Sends a write the folder server refuses during a rotation (item-create, item-write, item-move: deleting,
+   * restoring, renaming and sharing go on); refused with a 409 conflict while one of its calendars (`placed`) waits for a new key, the refusal
+   * is marked `rotation` (`renew` when this account may share it, else `wait`). Any other refusal, or one whose
+   * calendars can't be read, is thrown as it came.
+   */
+  const written = async <T>(send: () => Promise<T>, placed: () => Promise<string[]>): Promise<T> => {
+    try {
+      return await send();
+    } catch (error) {
+      if (error instanceof FolderApiError && error.status === 409 && error.reason === "conflict") {
+        const [folderIds, calendars] = await Promise.all([placed(), calendarList()]).catch(
+          (): [string[], Calendar[]] => [[], []],
+        );
+        const waiting = calendars.find(({ id, rotation }) => rotation && folderIds.includes(id));
+        if (waiting) Object.assign(error, { rotation: waiting.permission.share ? "renew" : "wait" });
+      }
+      throw error;
+    }
+  };
+  /** The calendar an event is in, for marking its refused write. */
+  const eventFolder = async (eventId: string) => [(await folderClient.itemRead({ itemId: eventId })).folderId];
+
   const eventCreate: CalendarClient["eventCreate"] = (folderId, content, schedule) =>
-    Promise.resolve().then(() =>
-      folderClient.itemCreate({
-        folderId,
-        content: eventContentSchema.parse(content),
-        readable: checkEventSchedule(schedule),
-      }),
+    written(
+      async () =>
+        folderClient.itemCreate({
+          folderId,
+          content: eventContentSchema.parse(content),
+          readable: checkEventSchedule(schedule),
+        }),
+      async () => [folderId],
     );
 
   return {
@@ -131,6 +156,7 @@ export function createCalendarClient({
     calendarRename: async (folderId, metadata) =>
       folderClient.folderRename({ folderId, metadata: calendarMetadataSchema.parse(metadata) }),
     calendarDelete: (folderId) => folderClient.folderDelete({ folderId }),
+    calendarRotate: (folderId) => folderClient.folderRotate({ folderId }),
     calendarSharerRead: async ({ id, inviter }) => {
       const members = await folderClient.memberList({ folderId: id });
       const member =
@@ -152,13 +178,22 @@ export function createCalendarClient({
       return event;
     },
     eventCreate,
-    eventWrite: async (eventId, content, schedule) =>
-      folderClient.itemWrite({
-        itemId: eventId,
-        content: eventContentSchema.parse(content),
-        readable: checkEventSchedule(schedule),
-      }),
-    eventMove: (eventId, folderId) => folderClient.itemMove({ itemId: eventId, folderId }),
+    eventWrite: (eventId, content, schedule) =>
+      written(
+        async () =>
+          folderClient.itemWrite({
+            itemId: eventId,
+            content: eventContentSchema.parse(content),
+            readable: checkEventSchedule(schedule),
+          }),
+        () => eventFolder(eventId),
+      ),
+    eventMove: (eventId, folderId) =>
+      written(
+        () => folderClient.itemMove({ itemId: eventId, folderId }),
+        // Only the target's rotation refuses a move.
+        async () => [folderId],
+      ),
     eventDelete: (eventId) => folderClient.itemDelete({ itemId: eventId }),
     eventRestore: (eventId) => folderClient.itemRestore({ itemId: eventId }),
     icsImport: async (folderId, text) => {
