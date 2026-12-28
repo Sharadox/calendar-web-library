@@ -7,6 +7,7 @@ import { Dialog } from "@sharadox/interface-web-library/dialog";
 import { SkeletonValue } from "@sharadox/interface-web-library/skeleton-value";
 import { useToast } from "@sharadox/interface-web-library/toast";
 import { CALENDAR_WORDS, say } from "@sharadox/calendar-web-library/calendar-words";
+import { failureWords } from "@sharadox/calendar-web-library/failure-words";
 import { FingerprintText } from "@sharadox/calendar-web-library/fingerprint-text";
 import type { CalendarInvitationDialogProperties } from "@sharadox/calendar-web-library/calendar-invitation-dialog/type";
 import styles from "./index.module.scss";
@@ -34,12 +35,16 @@ export function CalendarInvitationDialog({
   const [pending, setPending] = useState(false);
   const accept = async () => {
     setPending(true);
-    const done = await onAccept().catch(() => false);
+    let failure: unknown;
+    const done = await onAccept().catch((error: unknown) => {
+      failure = error;
+      return false;
+    });
     setPending(false);
     if (done) {
       notify(say(words.accepted, locale), "success");
       onClose();
-    } else notify(say(common.failed, locale), "error");
+    } else notify(say(failureWords(failure), locale), "error");
   };
   return (
     <Dialog

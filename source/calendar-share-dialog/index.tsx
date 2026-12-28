@@ -12,6 +12,7 @@ import { TextField } from "@sharadox/interface-web-library/text-field";
 import { useToast } from "@sharadox/interface-web-library/toast";
 import { FingerprintText } from "@sharadox/calendar-web-library/fingerprint-text";
 import { CALENDAR_WORDS, say } from "@sharadox/calendar-web-library/calendar-words";
+import { failureWords } from "@sharadox/calendar-web-library/failure-words";
 import type { CalendarLocale } from "@sharadox/calendar-web-library/calendar-words/type";
 import type {
   CalendarMember,
@@ -96,8 +97,8 @@ export function CalendarShareDialog({
   const attempt = async <Answer,>(run: () => Promise<Answer>, fallback: Answer) => {
     try {
       return await run();
-    } catch {
-      notify(say(common.failed, locale), "error");
+    } catch (error) {
+      notify(say(failureWords(error), locale), "error");
       return fallback;
     }
   };
