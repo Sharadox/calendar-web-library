@@ -57,3 +57,27 @@ test("deliveries go with their item", async () => {
     .execute();
   expect(left).toEqual([]);
 });
+
+test("claims each channel apart, so a retry never repeats one; without a channel, a claim is the contact channel's", async () => {
+  const { accountId, eventReminderId } = await makeReminder();
+  const occurrence = { eventReminderId, occurrenceStartsAt: "2027-01-04T10:00:00Z" };
+  expect(await markReminderDelivered(memory.database, { ...occurrence, accountId, channel: "device" })).toBe(true);
+  expect(await markReminderDelivered(memory.database, { ...occurrence, accountId, channel: "device" })).toBe(false);
+  expect(await listReminderDeliveries(memory.database, { ...occurrence, channel: "device" })).toEqual(
+    new Set([accountId]),
+  );
+  expect(await listReminderDeliveries(memory.database, occurrence)).toEqual(new Set());
+  expect(await listReminderDeliveries(memory.database, { ...occurrence, channel: "application" })).toEqual(new Set());
+  expect(await markReminderDelivered(memory.database, { ...occurrence, accountId })).toBe(true);
+  expect(await markReminderDelivered(memory.database, { ...occurrence, accountId, channel: "contact" })).toBe(false);
+  expect(await listReminderDeliveries(memory.database, { ...occurrence, channel: "contact" })).toEqual(
+    new Set([accountId]),
+  );
+  expect(await markReminderDelivered(memory.database, { ...occurrence, accountId, channel: "application" })).toBe(true);
+  const rows = await memory.database
+    .selectFrom("event_reminder_delivery")
+    .select("id")
+    .where("event_reminder_id", "=", eventReminderId)
+    .execute();
+  expect(rows.length).toBe(1);
+});

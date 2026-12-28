@@ -127,3 +127,19 @@ test("leaves out an occurrence already under way, and orders reminders due toget
     due.map(({ eventReminderId }) => eventReminderId).sort(),
   );
 });
+
+test("each due reminder carries its channels, for the queue to send each one its own way", async () => {
+  const { setReminderChannels } = await import("@sharadox/calendar-web-library/reminder-channel");
+  const { folderId } = await memory.createFolder();
+  const mixed = await add(folderId, timed("2028-03-01T10:00:00Z", { reminders: [600, 3600] }));
+  await setReminderChannels(memory.database, {
+    itemId: mixed,
+    offsetSeconds: 600,
+    channels: ["application", "device"],
+  });
+  const due = await listDueReminders(memory.database, { from: "2028-03-01T08:00:00Z", to: "2028-03-01T10:00:00Z" });
+  expect(due.map(({ offsetSeconds, channels }) => [offsetSeconds, channels])).toEqual([
+    [3600, ["contact"]],
+    [600, ["application", "device"]],
+  ]);
+});

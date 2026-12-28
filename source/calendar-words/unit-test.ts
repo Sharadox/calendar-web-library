@@ -39,3 +39,21 @@ test("intlLocale names the language for dates and times", () => {
   expect(intlLocale("en")).toBe("en-US");
   expect(intlLocale("pt")).toBe("pt-PT");
 });
+
+test("names the reminders' three channels, each with a sentence saying what it is", () => {
+  const words = CALENDAR_WORDS.reminderChannel;
+  expect([words.contact.en, words.application.en, words.device.en]).toEqual([
+    "Contact Communication",
+    "Application Communication",
+    "Device Notification",
+  ]);
+  for (const [title, description] of [
+    ["title", "description"],
+    ["defaultTitle", "defaultDescription"],
+    ["devicesTitle", "devicesDescription"],
+    ["contact", "contactDescription"],
+    ["application", "applicationDescription"],
+    ["device", "deviceDescription"],
+  ])
+    expect(description! in words, title).toBe(true);
+});

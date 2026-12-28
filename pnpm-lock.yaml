@@ -17,6 +17,9 @@ importers:
       '@sharadox/end-to-end-encryption-web-library':
         specifier: 0.4.0-development.25
         version: 0.4.0-development.25
+      '@sharadox/field-encryption-web-library':
+        specifier: ^0.1.2
+        version: 0.1.2(kysely@0.28.21)
       '@sharadox/icon-web-library':
         specifier: ^0.10.0
         version: 0.10.0(react@19.3.1)
@@ -892,6 +895,12 @@ packages:
     peerDependenciesMeta:
       eslint-config-next:
         optional: true
+
+  '@sharadox/field-encryption-web-library@0.1.2':
+    resolution: {integrity: sha512-mIP2OgjidcyWm6e7aOInmzkd4CXyfLGJk9DfevQQm4raytjiLzpTblgq8obz3oQX7vlfIq3x8RPCASYk218I7A==}
+    engines: {node: '>=26'}
+    peerDependencies:
+      kysely: ^0.28.21
 
   '@sharadox/icon-web-library@0.10.0':
     resolution: {integrity: sha512-H31kEPfrqn/pg/OqRFpCI3j5vMHQJXpQFO1pehwjawf+bokL4i1AvrUOGKrenxYKOhDEiJvTSEBufV9VRkn7bw==}
@@ -2863,6 +2872,10 @@ snapshots:
     transitivePeerDependencies:
       - '@typescript/native'
       - supports-color
+
+  '@sharadox/field-encryption-web-library@0.1.2(kysely@0.28.21)':
+    dependencies:
+      kysely: 0.28.21
 
   '@sharadox/icon-web-library@0.10.0(react@19.3.1)':
     optionalDependencies:
