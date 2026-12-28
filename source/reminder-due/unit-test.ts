@@ -127,3 +127,26 @@ test("leaves out an occurrence already under way, and orders reminders due toget
     due.map(({ eventReminderId }) => eventReminderId).sort(),
   );
 });
+
+test("each due reminder carries each member's channels: their own, else their default, else contact", async () => {
+  const { setReminderChannels } = await import("@sharadox/calendar-web-library/reminder-channel");
+  const { setReminderDefault } = await import("@sharadox/calendar-web-library/reminder-default");
+  const { folderId, accountId } = await memory.createFolder();
+  const friend = await memory.addMember(folderId);
+  const mixed = await add(folderId, timed("2028-03-01T10:00:00Z", { reminders: [600, 3600] }));
+  await setReminderChannels(memory.database, {
+    itemId: mixed,
+    offsetSeconds: 600,
+    accountId,
+    channels: ["application", "device"],
+  });
+  await setReminderDefault(memory.database, friend, ["device"]);
+  const due = await listDueReminders(memory.database, { from: "2028-03-01T08:00:00Z", to: "2028-03-01T10:00:00Z" });
+  const channels = (members: { accountId: string; channels: string[] }[]) =>
+    Object.fromEntries(members.map(({ accountId, channels }) => [accountId, channels]));
+  expect(due.map(({ offsetSeconds, members }) => [offsetSeconds, channels(members)])).toEqual([
+    [3600, { [accountId]: ["contact"], [friend]: ["device"] }],
+    [600, { [accountId]: ["application", "device"], [friend]: ["device"] }],
+  ]);
+  expect(due[0]!.members.map(({ accountId }) => accountId)).toEqual(due[0]!.accountIds);
+});

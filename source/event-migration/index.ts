@@ -1,5 +1,7 @@
 import { auditMigration } from "@sharadox/database-web-library/audit-migration";
 import { createTypeTable } from "@sharadox/database-web-library/type-table-create";
+import { createTypeCheck } from "@sharadox/database-web-library/type-check-create";
+import { typeCountMigration } from "@sharadox/database-web-library/type-count-migration";
 import { checkIdentifier } from "@sharadox/database-web-library/identifier";
 import type { Migration } from "@sharadox/database-web-library/migration/type";
 import type { EventMigrationOptions } from "@sharadox/calendar-web-library/event-migration/type";
@@ -27,6 +29,16 @@ export const EVENT_TABLES = [
   "event_reminder",
   "event_reminder_sent",
   "event_reminder_delivery",
+  "event_reminder_contact",
+  "event_reminder_application",
+  "event_reminder_device",
+  "event_reminder_default_contact",
+  "event_reminder_default_application",
+  "event_reminder_default_device",
+  "event_reminder_delivery_contact",
+  "event_reminder_delivery_application",
+  "event_reminder_delivery_device",
+  "device_subscription",
 ] as const;
 
 /** The furthest a reminder may be from its event, in seconds: a year of 366 days. */
@@ -107,11 +119,67 @@ function reminderDeliveryMigration(accountTable: string): string {
 `;
 }
 
+/** A field ciphertext of field-encryption-web-library (`fe1.<key>.<nonce>.<sealed>`), at most 8 KiB. */
+const ciphertext = (column: string) => `${column} text not null check (char_length(${column}) between 1 and 8192)`;
+
+function reminderChannelMigration(schema: string, accountTable: string): string {
+  const channels = (thing: string) => ["contact", "application", "device"].map((channel) => `${thing}_${channel}`);
+  return `
+      ${typeCountMigration(schema)}
+
+      -- How a reminder reaches each member, by their own choice (presence per reminder and member): Contact
+      -- Communication (email to their Contacts), Application Communication (the account system's Communications, in
+      -- the bell), Device Notification (Web Push). A member without rows for a reminder gets their default.
+      ${channels("event_reminder")
+        .map(
+          (table) => `
+      create table ${table} (
+        ${ID},
+        event_reminder_id uuid not null references event_reminder (id) on delete cascade,
+        account_id uuid not null references ${accountTable} (id) on delete cascade,
+        constraint ${table}_key unique (event_reminder_id, account_id)
+      );
+      create index ${table}_account on ${table} (account_id);
+      select audit_columns('${table}');`,
+        )
+        .join("")}
+
+      -- An account's default channels, for every reminder it chose nothing for (presence; none at all: Contact
+      -- Communication only).
+      ${channels("event_reminder_default")
+        .map((table) => createTypeTable(table, accountTable, { column: "account_id" }))
+        .join("")}
+
+      -- Which channel each delivery was for, so a retry never repeats one: the deliveries made before the channels
+      -- were emails, the contact channel.
+      ${channels("event_reminder_delivery")
+        .map((table) => createTypeTable(table, "event_reminder_delivery"))
+        .join("")}
+      insert into event_reminder_delivery_contact (event_reminder_delivery_id) select id from event_reminder_delivery;
+      ${createTypeCheck("event_reminder_delivery", channels("event_reminder_delivery"), "at-least-one", { name: "event_reminder_delivery_channel" })}
+
+      -- A device's Web Push subscription, one per device (its endpoint), for Device Notifications: the endpoint, its
+      -- keys and the device's label Encrypted on Our Servers (field-encryption-web-library), the endpoint kept unique
+      -- by its blind index.
+      create table device_subscription (
+        ${ID},
+        account_id uuid not null references ${accountTable} (id) on delete cascade,
+        ${ciphertext("endpoint_ciphertext")},
+        endpoint_index text not null unique check (char_length(endpoint_index) = 43),
+        ${ciphertext("p256dh_ciphertext")},
+        ${ciphertext("auth_ciphertext")},
+        ${ciphertext("label_ciphertext")}
+      );
+      create index device_subscription_account on device_subscription (account_id);
+      select audit_columns('device_subscription');
+`;
+}
+
 /**
  * calendar-web-library's migrations, forward only, for `migrate` (or `migrateEvent`, which runs them in the right
  * schema): the events' readable tables in `schema`, beside encrypted-folder-web-library's tables (run its migrations
  * first: these reference its `item`), each row going with its item, the audit columns referencing `actorTable`
- * (`account.application_account`), the reminders' deliveries referencing `accountTable` (`account.account`), with the actor setting `<schema>.actor` as the folder library sets it. The same
+ * (`account.application_account`), the reminders' deliveries, default channels and devices referencing `accountTable` (`account.account`), with the actor setting `<schema>.actor` as the folder library sets it. The same
  * options must be given every time, or the migrations read as changed.
  *
  * @example
@@ -128,5 +196,6 @@ export function createEventMigrations({
   return [
     { name: "0001-event", sql: eventMigration(schema, actorTable) },
     { name: "0002-event-reminder-delivery", sql: reminderDeliveryMigration(accountTable) },
+    { name: "0003-event-reminder-channel", sql: reminderChannelMigration(schema, accountTable) },
   ];
 }

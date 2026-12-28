@@ -15,8 +15,8 @@ const scheduleTime = (time: Date, allDay: boolean) =>
 
 /**
  * Replaces an item's schedule rows with `schedule` (already checked): its time, all-day presence, rule, recurrence
- * end and exclusions; its reminders are matched (offsets gone are deleted with their sent records, new ones added,
- * the rest kept so a reminder already sent isn't sent again). Run it inside the item's own transaction.
+ * end and exclusions; its reminders are matched (offsets gone are deleted with their sent records and members'
+ * channels, new ones added, the rest kept with theirs so a reminder already sent isn't sent again). Run it inside the item's own transaction.
  *
  * @example
  * await writeEventSchedule(transaction, itemId, schedule);

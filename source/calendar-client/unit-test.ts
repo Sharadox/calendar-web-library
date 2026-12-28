@@ -371,3 +371,304 @@ test("never takes another product's folder for a calendar: it isn't listed, and 
     await expect(calendar.icsExport(folderId)).rejects.toThrow(`folder ${folderId} isn't a calendar`);
   }
 });
+
+/** A calendar of the owner's shared with a writer who may not share and a member who then leaves (their account deleted). */
+const leftCalendar = async () => {
+  const server = createTestFolderServer();
+  const users = {
+    owner: await server.addAccount("owner"),
+    writer: await server.addAccount("writer"),
+    leaver: await server.addAccount("leaver"),
+  };
+  const folders = (user: keyof typeof users) =>
+    createFolderClient({
+      address: "https://calendar.example",
+      token: users[user].token,
+      fetch: server.fetch,
+      identity: users[user].identity,
+    });
+  const calendarOf = (user: keyof typeof users) =>
+    createCalendarClient({ folderClient: folders(user), productId: "x", timeZone: "Europe/Lisbon" });
+  const owner = calendarOf("owner");
+  const writer = calendarOf("writer");
+  const family = await owner.calendarCreate({ name: "Family", color: "#000", description: "" });
+  const dinner = await owner.eventCreate(family, content("Dinner"), schedule("2027-01-04T19:00:00Z"));
+  await folders("owner").memberAdd({
+    folderId: family,
+    identifier: "writer",
+    permission: { write: true, delete: true, share: false },
+  });
+  await folders("writer").memberAccept({ folderId: family });
+  await folders("owner").memberAdd({
+    folderId: family,
+    identifier: "leaver",
+    permission: { write: true, delete: false, share: false },
+  });
+  await folders("leaver").memberAccept({ folderId: family });
+  server.deleteMember("leaver");
+  return { server, owner, writer, family, dinner };
+};
+
+/** What a refused promise threw. */
+const thrown = (promise: Promise<unknown>) =>
+  promise.then(
+    () => null,
+    (error: unknown) => error,
+  );
+
+test("a member who leaves marks the calendar for a new key; calendarRotate gives it, and writes work again", async () => {
+  const { owner, writer, family, dinner } = await leftCalendar();
+  expect((await owner.calendarList())[0]).toMatchObject({ id: family, rotation: true, permission: { share: true } });
+  expect((await writer.calendarList())[0]).toMatchObject({ id: family, rotation: true, permission: { share: false } });
+  // Reads stay while it waits.
+  expect((await writer.eventRead(dinner)).content.title).toBe("Dinner");
+  await owner.calendarRotate(family);
+  expect((await writer.calendarList())[0]!.rotation).toBe(false);
+  await writer.eventWrite(dinner, content("Dinner at Eight"), schedule("2027-01-04T20:00:00Z"));
+  expect((await owner.eventRead(dinner)).content.title).toBe("Dinner at Eight");
+  // Deleting never waited; nothing pending now: a conflict, as the folder client says.
+  await writer.eventDelete(dinner);
+  await expect(owner.calendarRotate(family)).rejects.toMatchObject({ status: 409 });
+});
+
+test("a write refused while the key waits is marked: renew (a member who shares) or wait (one who can't)", async () => {
+  const { owner, writer, family, dinner } = await leftCalendar();
+  expect(await thrown(owner.eventCreate(family, content("Lunch"), schedule("2027-01-05T12:00:00Z")))).toMatchObject({
+    status: 409,
+    rotation: "renew",
+  });
+  for (const write of [
+    () => writer.eventCreate(family, content("Lunch"), schedule("2027-01-05T12:00:00Z")),
+    () => writer.eventWrite(dinner, content("Supper"), schedule("2027-01-04T19:00:00Z")),
+    () =>
+      writer.icsImport(
+        family,
+        formatIcs([{ id: "one", content: content("Imported", "u-1"), schedule: schedule("2027-01-06T09:00:00Z") }], {
+          productId: "x",
+          name: "x",
+        }),
+      ),
+  ])
+    expect(await thrown(write())).toMatchObject({ status: 409, rotation: "wait" });
+  // Moving into it waits too (the target's rotation refuses a move).
+  const mine = await writer.calendarCreate({ name: "Mine", color: "#000", description: "" });
+  const lunch = await writer.eventCreate(mine, content("Lunch"), schedule("2027-01-05T12:00:00Z"));
+  expect(await thrown(writer.eventMove(lunch, family))).toMatchObject({ rotation: "wait" });
+});
+
+test("any other refusal goes through unmarked: another status, a conflict without a rotation, or one it can't place", async () => {
+  const conflict = () => new FolderApiError(409, "conflict");
+  const folder = (rotation: boolean) => ({
+    id: "family",
+    generation: 1,
+    metadata: { name: "Family", color: "#000", description: "" },
+    permission: { write: true, delete: true, share: true },
+    owner: true,
+    rotation,
+    invitation: false,
+    default: false,
+    inviter: { signingPublicKey: "", fingerprint: "" },
+  });
+  const stub = (overrides: Record<string, unknown>) =>
+    createCalendarClient({
+      folderClient: {
+        folderList: async () => [folder(false)],
+        itemRead: async () => {
+          throw new Error("offline");
+        },
+        ...overrides,
+      } as never,
+      productId: "x",
+    });
+  const forbidden = new FolderApiError(403, "forbidden");
+  const refusing = (error: unknown) => async () => {
+    throw error;
+  };
+  expect(
+    await thrown(
+      stub({ itemCreate: refusing(forbidden) }).eventCreate("family", content("A"), schedule("2027-01-04T09:00:00Z")),
+    ),
+  ).toBe(forbidden);
+  expect(
+    await thrown(
+      stub({ itemCreate: refusing(new Error("x")) }).eventCreate(
+        "family",
+        content("A"),
+        schedule("2027-01-04T09:00:00Z"),
+      ),
+    ),
+  ).not.toHaveProperty("rotation");
+  const other = new FolderApiError(409, "default-exists");
+  expect(
+    await thrown(
+      stub({ folderRename: refusing(other) }).calendarRename("family", { name: "A", color: "#000", description: "" }),
+    ),
+  ).not.toHaveProperty("rotation");
+  expect(
+    await thrown(
+      stub({ itemCreate: refusing(conflict()) }).eventCreate("family", content("A"), schedule("2027-01-04T09:00:00Z")),
+    ),
+  ).not.toHaveProperty("rotation");
+  expect(
+    await thrown(
+      stub({ itemCreate: refusing(conflict()) }).eventCreate("gone", content("A"), schedule("2027-01-04T09:00:00Z")),
+    ),
+  ).not.toHaveProperty("rotation");
+  // The event's calendar can't be read: the refusal stands as it came.
+  const unplaced = conflict();
+  expect(
+    await thrown(
+      stub({ itemWrite: refusing(unplaced), folderList: async () => [folder(true)] }).eventWrite(
+        "event",
+        content("A"),
+        schedule("2027-01-04T09:00:00Z"),
+      ),
+    ),
+  ).toBe(unplaced);
+  expect(unplaced).not.toHaveProperty("rotation");
+  // Placed through the event's own calendar.
+  const placed = stub({
+    itemWrite: refusing(conflict()),
+    folderList: async () => [folder(true)],
+    itemRead: async () => ({ id: "event", folderId: "family" }),
+  });
+  expect(await thrown(placed.eventWrite("event", content("A"), schedule("2027-01-04T09:00:00Z")))).toMatchObject({
+    rotation: "renew",
+  });
+});
+
+/** A folder client whose writes answer 409 `rotation` (encrypted-folder-web-library 0.7's own reason), counting reads. */
+const rotating = (share: boolean) => {
+  const calls = { folderList: 0, itemRead: 0 };
+  const refuse = async () => {
+    throw new FolderApiError(409, "rotation");
+  };
+  const folderClient = {
+    folderList: async () => {
+      calls.folderList += 1;
+      return [
+        {
+          id: "family",
+          generation: 1,
+          metadata: { name: "Family", color: "#000", description: "" },
+          permission: { write: true, delete: true, share },
+          owner: share,
+          rotation: true,
+          invitation: false,
+          default: false,
+          inviter: { signingPublicKey: "", fingerprint: "" },
+        },
+      ];
+    },
+    itemRead: async () => {
+      calls.itemRead += 1;
+      return {
+        id: "event",
+        folderId: "family",
+        content: content("Dinner"),
+        readable: schedule("2027-01-04T19:00:00Z"),
+        deleted: false,
+      };
+    },
+    itemList: async () => ({
+      items: [
+        {
+          id: "event",
+          folderId: "family",
+          content: content("Dinner"),
+          readable: schedule("2027-01-04T19:00:00Z"),
+          deleted: false,
+        },
+      ],
+      nextCursor: null,
+    }),
+    itemCreate: refuse,
+    itemWrite: refuse,
+    itemMove: refuse,
+  };
+  return { calls, calendar: createCalendarClient({ folderClient: folderClient as never, productId: "x" }) };
+};
+
+test("a 409 rotation is marked from the calendar already read here, with no read again: renew or wait", async () => {
+  for (const [share, mark] of [
+    [true, "renew"],
+    [false, "wait"],
+  ] as const) {
+    const { calls, calendar } = rotating(share);
+    await calendar.calendarList();
+    await calendar.eventList({ from: "2027-01-01T00:00:00Z", to: "2027-02-01T00:00:00Z" });
+    const before = { ...calls };
+    expect(await thrown(calendar.eventCreate("family", content("A"), schedule("2027-01-05T09:00:00Z")))).toMatchObject({
+      status: 409,
+      reason: "rotation",
+      rotation: mark,
+    });
+    expect(await thrown(calendar.eventWrite("event", content("B"), schedule("2027-01-05T09:00:00Z")))).toMatchObject({
+      rotation: mark,
+    });
+    expect(await thrown(calendar.eventMove("event", "family"))).toMatchObject({ rotation: mark });
+    expect(calls).toEqual(before);
+  }
+});
+
+test("a 409 rotation with nothing read here yet reads the calendars (and the event's place) once, then marks it", async () => {
+  const { calls, calendar } = rotating(true);
+  expect(await thrown(calendar.eventCreate("family", content("A"), schedule("2027-01-05T09:00:00Z")))).toMatchObject({
+    rotation: "renew",
+  });
+  expect(calls).toEqual({ folderList: 1, itemRead: 0 });
+  const fresh = rotating(false);
+  expect(
+    await thrown(fresh.calendar.eventWrite("event", content("B"), schedule("2027-01-05T09:00:00Z"))),
+  ).toMatchObject({
+    rotation: "wait",
+  });
+  expect(fresh.calls).toEqual({ folderList: 1, itemRead: 1 });
+  // Read once, the event's place is known: a second refusal reads nothing.
+  expect(
+    await thrown(fresh.calendar.eventWrite("event", content("B"), schedule("2027-01-05T09:00:00Z"))),
+  ).toMatchObject({
+    rotation: "wait",
+  });
+  expect(fresh.calls).toEqual({ folderList: 1, itemRead: 1 });
+  // A calendar that isn't one of this account's, even read again, stays unmarked.
+  const unknown = await thrown(fresh.calendar.eventCreate("elsewhere", content("A"), schedule("2027-01-05T09:00:00Z")));
+  expect(unknown).toMatchObject({ reason: "rotation" });
+  expect(unknown).not.toHaveProperty("rotation");
+  expect(fresh.calls.folderList).toBe(2);
+});
+
+test("a 409 rotation it can't place stays as it came: the event's place or the calendars can't be read", async () => {
+  const refusal = new FolderApiError(409, "rotation");
+  const offline = async () => {
+    throw new Error("offline");
+  };
+  const calendar = createCalendarClient({
+    folderClient: {
+      folderList: offline,
+      itemRead: offline,
+      itemCreate: async () => {
+        throw refusal;
+      },
+      itemWrite: async () => {
+        throw refusal;
+      },
+    } as never,
+    productId: "x",
+  });
+  expect(await thrown(calendar.eventWrite("event", content("B"), schedule("2027-01-05T09:00:00Z")))).toBe(refusal);
+  expect(await thrown(calendar.eventCreate("family", content("A"), schedule("2027-01-05T09:00:00Z")))).toBe(refusal);
+  expect(refusal).not.toHaveProperty("rotation");
+  // A 409 of another reason is neither: thrown as it came.
+  const other = new FolderApiError(409, "something-new");
+  const another = createCalendarClient({
+    folderClient: {
+      itemCreate: async () => {
+        throw other;
+      },
+    } as never,
+    productId: "x",
+  });
+  expect(await thrown(another.eventCreate("family", content("A"), schedule("2027-01-05T09:00:00Z")))).toBe(other);
+  expect(other).not.toHaveProperty("rotation");
+});

@@ -5,6 +5,7 @@ import { ButtonGroup } from "@sharadox/interface-web-library/button-group";
 import { Dialog } from "@sharadox/interface-web-library/dialog";
 import { useToast } from "@sharadox/interface-web-library/toast";
 import { CALENDAR_WORDS, say } from "@sharadox/calendar-web-library/calendar-words";
+import { failureWords } from "@sharadox/calendar-web-library/failure-words";
 import type { CalendarDeleteDialogProperties } from "@sharadox/calendar-web-library/calendar-delete-dialog/type";
 import styles from "./index.module.scss";
 
@@ -21,12 +22,16 @@ export function CalendarDeleteDialog({ open, locale, name, onDelete, onClose }: 
   const [pending, setPending] = useState(false);
   const remove = async () => {
     setPending(true);
-    const done = await onDelete().catch(() => false);
+    let failure: unknown;
+    const done = await onDelete().catch((error: unknown) => {
+      failure = error;
+      return false;
+    });
     setPending(false);
     if (done) {
       notify(say(common.deleted, locale), "success");
       onClose();
-    } else notify(say(common.failed, locale), "error");
+    } else notify(say(failureWords(failure), locale), "error");
   };
   return (
     <Dialog

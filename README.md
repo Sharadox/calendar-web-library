@@ -151,6 +151,15 @@ const { events, skipped } = parseIcs(text, { timeZone: "Europe/Lisbon" });
     `default`, true only on the caller's own default), `calendarCreate(metadata, { default? }): id` (with
     `default: true` the account's default calendar, at most one: another is refused with a `FolderApiError` of
     status 409 and reason `default-exists`), `calendarRename(folderId, metadata)`, `calendarDelete(folderId)`;
+  - `calendarRotate(folderId)`: a calendar whose `rotation` is pending (a member's account or Access was deleted:
+    encrypted-folder-web-library's migration `0004-member-delete-rotation`) gets its new key, given by a member who
+    may share (`permission.share`; folder-client's `folderRotate`); a 409 conflict when nothing is pending. Until
+    then the folder server refuses creating, writing and moving events into it with a 409 (reason `rotation` from
+    encrypted-folder-web-library 0.7; `conflict` from older servers, and for a stale generation), which the client
+    throws marked `rotation`: `"renew"` when this account may share the calendar, `"wait"` when it can't
+    (`CalendarRotationRefusal`; `failureWords` says each). A `rotation` reason is marked from the calendars already
+    read here (read again only when unknown); a `conflict` reads the calendars again and is marked only if one now
+    waits. Reading, deleting and restoring go on;
   - `calendarPersonalEnsure({ metadata }): Calendar`: the account's default ("Personal") calendar, made with
     `metadata` on the first visit and returned as it is afterwards; made only once even when two tabs or devices ask
     at the same time (the one refused with `default-exists` reads the list again and returns the default). Any other
@@ -208,6 +217,15 @@ and the audit columns (the actor is the `<schema>.actor` setting, as the folder 
 | `event_reminder_sent`        | `event_reminder_id`, `occurrence_starts_at` (unique pair)                             |
 | `event_reminder_delivery`    | `event_reminder_id`, `occurrence_starts_at`, `account_id` (unique): who got it        |
 
+Migration `0003-event-reminder-channel` adds the channels (presence tables, `createTypeTable`):
+
+| Table                                                                                                      | Columns                                                                                                                                                                                            |
+| ---------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `event_reminder_contact`, `event_reminder_application`, `event_reminder_device`                            | `event_reminder_id` (unique): the reminder goes by that channel; at least one per reminder, checked at commit; reminders made before got `contact`                                                 |
+| `event_reminder_default_contact`, `event_reminder_default_application`, `event_reminder_default_device`    | `account_id` (unique, `accountTable`): the account's default for new reminders; none: Contact Communication only                                                                                   |
+| `event_reminder_delivery_contact`, `event_reminder_delivery_application`, `event_reminder_delivery_device` | `event_reminder_delivery_id` (unique): the channel that delivery was made by; at least one per delivery; deliveries made before got `contact`                                                      |
+| `device_subscription`                                                                                      | `account_id`, `endpoint_ciphertext`, `endpoint_index` (unique blind index), `p256dh_ciphertext`, `auth_ciphertext`, `label_ciphertext`: a device's Web Push subscription, Encrypted on Our Servers |
+
 #### `event-migration`, `event-migrate`
 
 - `createEventMigrations({ schema, actorTable?, accountTable? }): Migration[]`, `EVENT_MIGRATION_TABLE` (`event_migration`),
@@ -229,7 +247,7 @@ and the audit columns (the actor is the `<schema>.actor` setting, as the folder 
 #### `reminder-due`, `reminder-sent`, `reminder-delivery`
 
 - `listDueReminders(database, { from, to, limit? }): DueReminder[]`: each reminder due in [`from`, `to`) not yet
-  marked sent: `{ eventReminderId, itemId, folderId, occurrenceStartsAt, remindAt, offsetSeconds, timeZone, allDay, accountIds }`
+  marked sent: `{ eventReminderId, itemId, folderId, occurrenceStartsAt, remindAt, offsetSeconds, timeZone, allDay, accountIds, members }`
   (the folder's accepted member accounts), so a site can send "You have an event at 14:00" without the title. No
   email is sent here: that's the site's job.
 - `markReminderSent(database, { eventReminderId, occurrenceStartsAt }): boolean`: true when this call marked it;
@@ -239,6 +257,46 @@ and the audit columns (the actor is the `<schema>.actor` setting, as the folder 
   once their message is accepted, and skip those already done, so a retry after a failure part way through the
   members sends only to those still waiting. The rows go with the item and with the account (`accountTable`,
   `account.account` by default).
+
+#### `reminder-channel`, `reminder-default`
+
+Each member chooses how a reminder reaches them, by any mix of three channels (`ReminderChannel`): `contact`, Contact
+Communication (an email to their Contacts, the only way before channels); `application`, Application Communication
+(the account system's Communications, in the bell); `device`, Device Notification (Web Push to the devices they
+allowed). A member who chose nothing for a reminder gets their own default, else Contact Communication. Channels are
+Not Encrypted: the server reads them to send.
+
+- `REMINDER_CHANNELS` (`["contact", "application", "device"]`, the order they're always listed in) and
+  `checkReminderChannels(channels): ReminderChannel[]` (each known, once, in that order; throws for none at all).
+- `setReminderChannels(database, { itemId, offsetSeconds, accountId, channels }): boolean` (false: no such
+  reminder; an empty choice throws) and `clearReminderChannels(database, { itemId, offsetSeconds, accountId }):
+boolean` (back to the default). The site checks the caller is that member first.
+- `readReminderChannels(database, { itemIds, accountId }): Map<itemId, { offsetSeconds, channels, own }[]>`: the
+  member's effective channels, `own` when they chose them.
+- `readMemberReminderChannels(database, { eventReminderIds, accountIds }): Map<eventReminderId, Map<accountId, channels>>`:
+  every member's effective channels at once.
+- `setReminderDefault(database, accountId, channels)` and `readReminderDefault(database, accountId): ReminderChannel[]`
+  (`["contact"]` until the account chooses); `readDefaultsByAccount(database, accountIds)` for many.
+- `listDueReminders` gives `members: { accountId, channels }[]` (in `accountIds`' order); `markReminderDelivered`
+  and `listReminderDeliveries` take a `channel` (`contact` when left out, so today's calls still work), so a retry
+  never repeats a channel for a member.
+- Building blocks: `writeChannelRows`, `inTransaction`.
+
+#### `device-subscription`
+
+Each takes `{ keyring, schema? }` (field-encryption-web-library's `FieldKeyring`; `calendar` by default): the
+endpoint, keys and label are Encrypted on Our Servers, in the columns `deviceSubscriptionColumns(schema)` names
+(`<schema>.device_subscription.endpoint`, `.p256dh`, `.auth`, `.label`).
+
+- `addDeviceSubscription(database, context, { accountId, endpoint, p256dh, auth, label }): string` (the id): an https
+  endpoint, `p256dh` and `auth` base64url as `PushSubscription.toJSON()` gives them, a label of 1 to 100 characters.
+  The same endpoint again updates its row (and moves it to the account that gave it last). A refusal names the
+  fields, never the values.
+- `listDeviceSubscriptions(database, context, accountId): { id, label, createdAt }[]`, oldest first: never the keys.
+- `readDevicePushSubscriptions(database, context, accountId): { id, endpoint, p256dh, auth }[]`: for a Web Push
+  sender, server only.
+- `deleteDeviceSubscription(database, { accountId, id }): boolean` (only the account's own) and
+  `deleteDeviceSubscriptionByEndpoint(database, context, endpoint): boolean` (for a push answer of 404 or 410).
 
 #### `event-database`, `test-event-database`
 
@@ -269,6 +327,11 @@ title, color }`, as `listOccurrences` answers it: one time an event happens, rec
 - **`calendar-period`** type `CalendarView` (`"month" | "week" | "day" | "agenda"`), `AGENDA_DAYS` (30),
   `periodDays(view, date, weekStart)`, `periodMove(view, date, direction)`, `periodTitle(view, date, intlLocale,
 weekStart)`.
+- **`failure-words`** `failureWords(error)`: the words for a change that failed. A thrown error carrying the account
+  system's `refusal` (end-to-end-encryption-web-library 0.4's `FolderApiError`: `prohibition`, `authorization`,
+  `authentication`, `closed`) gets its own words (`CALENDAR_WORDS.common.refused`), anything else "That didn't work".
+  A 409 marked `rotation` by the calendar client (`renew` or `wait`) gets `CALENDAR_WORDS.rotation.refused`'s.
+  Every dialog uses it for a change callback that rejects: a site rejects with the error to have it said.
 - **`calendar-words`** `CALENDAR_WORDS`, `say(text, locale)`, `intlLocale(locale)` (`en-US`, `pt-PT`); types
   `CalendarLocale`, `CalendarText`.
 - **Encryption badges**: every field that holds the person's data carries interface-web-library's
@@ -310,7 +373,7 @@ className? })`: the coming days (30) with something on them, grouped by day, eac
 #### The event editor
 
 - **`event-editor`** `EventEditor({ open, locale, event, existing, recurring?, calendars, timeZones?, today?,
-weekStart?, onSave, onDelete?, onClose, encryptionWords? })`: a dialog with Title, Place, Notes and Guests (badge
+weekStart?, onSave, onDelete?, onClose, readOnly?, notice?, renderReminder?, encryptionWords? })`: a dialog with Title, Place, Notes and Guests (badge
   `end-to-end`), All Day, Starts, Ends, Time Zone and Repeat (badge `none`, with "Event times stay readable so we can
   send your reminders."), Reminders (`none`, with its own reason: "Reminder emails show only the time, never the
   event."), and Calendar (`none`: "The server knows which calendar an event is in, never the
@@ -319,7 +382,7 @@ weekStart?, onSave, onDelete?, onClose, encryptionWords? })`: a dialog with Titl
   `EventSchedule` shapes, plus the calendar); the editor gives one back to `onSave(draft, scope)`, which answers true
   once saved (false keeps the editor open as typed). Errors show as soon as a value is wrong (an end before the
   start, a missing date or time, a Custom weekly rule without days, a guest's email that isn't one or is already
-  listed); Save and Delete show a spinner, then a notification. For an existing repeating event (`recurring`), Save
+  listed); Save and Delete show a spinner, then a notification. `readOnly` shows the event without letting it change (every field, Save and Delete disabled; Cancel closes), with `notice` (a node, such as `CalendarRotationNotice`) above it. `renderReminder(offsetSeconds, index)` shows a node under each reminder row, for existing and new reminders alike (Sharadox Calendar's per-reminder channels); nothing unless given. For an existing repeating event (`recurring`), Save
   and Delete first ask This Event or All Events (`scope` `"this"` or `"all"`, null otherwise). Each opening starts
   again from `event`.
 - **`repeat-rule`** `repeatRule(choice, startDate)` → an RRULE value or null; `repeatChoice(rule, startDate)` → the
@@ -377,6 +440,12 @@ onMemberSet, onMemberRemove, onClose })`: Find an Account by Identifier (never b
 })`: choose an .ics file (checked at once), pick the calendar, Import (`onImport(file, calendarId)` answering an
   `ImportSummary` `{ imported, skipped: { reason, line }[] }`, ics-parse's, or null), then the summary: imported, and
   each skipped event's line and reason, every `IcsSkipReason` translated (never shown raw).
+- **`calendar-rotation-notice`** `CalendarRotationNotice({ locale, calendar: { name, color }, onRenew?, className? })`:
+  the card a calendar shows while it waits for a new key (`Calendar.rotation`). With `onRenew` (for a member who may
+  share: `calendarRotate`, then the calendars read again) it says "Someone Left This Folder" with Renew Key, a
+  spinner on the button while it runs and a notification of the result (a refusal said by `failureWords`); without
+  it, "Waiting for a New Key" (reads go on; the site disables every write to that calendar, and gives the
+  `EventEditor` `readOnly` with this card as its `notice`).
 - **`calendar-locked`** `CalendarLocked({ locale, onPasskeyUnlock?, onRecoveryPhraseUse, pending?, className? })`:
   "Your Data Is Locked", why, and the two ways to open it (Unlock With a Passkey, Use Your Recovery Phrase), passed
   in: the unlock itself is the encryption library's.

@@ -2,6 +2,38 @@
 
 What changed in each version of `@sharadox/calendar-web-library`, newest first.
 
+## 0.7.3
+
+EventEditor renderReminder(offsetSeconds, index): a site's own content under each reminder row, for existing and new reminders (Sharadox Calendar's per-reminder channels); nothing unless given. Each row is now a data-reminder group holding the select, Remove and that content.
+
+## 0.7.2
+
+encrypted-folder-web-library 0.7.0-development.44: a write while a calendar waits for its key answers 409 rotation, marked renew or wait from the calendar already read here (read again only when unknown); conflict keeps the read again.
+
+## 0.7.1
+
+encrypted-folder-web-library 0.6.1-development.41, which pins end-to-end-encryption-web-library 0.5.0-development.28 itself: the scoped override is gone.
+
+## 0.7.0
+
+Folder key rotation: calendarRotate gives a calendar its new key once a member's account or Access was deleted; writes refused meanwhile are marked rotation (renew or wait) and said by failureWords; CalendarRotationNotice (Someone Left This Folder with Renew Key, or Waiting for a New Key); EventEditor readOnly and notice. encrypted-folder-web-library 0.6.0 and end-to-end-encryption-web-library 0.5.0.
+
+## 0.6.0
+
+Reminder channels per member: each member chooses how a reminder reaches them (setReminderChannels and clearReminderChannels with accountId; readReminderChannels({ itemIds, accountId }) gives the effective channels and whether they are the member's own); a member with no choice gets their account default, else Contact Communication. listDueReminders gives members: { accountId, channels }[] (readMemberReminderChannels); writeEventSchedule no longer copies a default. Migration 0003-event-reminder-channel amended in place before any database ran it: event_reminder_contact/_application/_device key on (event_reminder_id, account_id), with no at-least-one check and no backfill.
+
+## 0.5.0
+
+Reminder channels: each reminder reaches people by any mix of Contact Communication, Application Communication and Device Notification (reminder-channel), an account's default for new reminders (reminder-default, Contact Communication only until chosen), Web Push device subscriptions Encrypted on Our Servers (device-subscription), and per-channel delivery claims so a retry never repeats a channel (migration 0003-event-reminder-channel; existing reminders and deliveries keep the contact channel).
+
+## 0.4.3
+
+failure-words: failureWords(error) says the account system's refusal (prohibition, authorization, authentication, closed) carried by a rejected change, in English and Portuguese (CALENDAR_WORDS.common.refused); every dialog uses it when its change callback rejects, the generic words otherwise. Pins encrypted-folder-web-library 0.5.0-may-enforce.33 and end-to-end-encryption-web-library 0.4.0-may-enforce.24 (FolderApiError's refusal), one copy each.
+
+## 0.4.2
+
+Pins encrypted-folder-web-library 0.5.0 (the site's own authorization of every folder route through may()), so a site has one copy of it. Nothing else changed.
+
 ## 0.4.1
 
 Uses encrypted-folder-web-library 0.4.0-development.27 (its maintenance-answer, for the products' one daily maintenance route).

@@ -25,6 +25,25 @@ export const CALENDAR_WORDS = {
     saved: { en: "Saved.", pt: "Guardado." },
     deleted: { en: "Deleted.", pt: "Eliminado." },
     failed: { en: "That didn't work. Please try again.", pt: "Não resultou. Tente novamente." },
+    /** The account system's refusals (`FolderApiError`'s `refusal`), each said plainly: `failureWords`. */
+    refused: {
+      prohibition: {
+        en: "Your account is banned, so it can only read.",
+        pt: "A sua conta está banida, por isso só pode ler.",
+      },
+      authorization: {
+        en: "This Access isn't allowed to do that.",
+        pt: "Este Acesso não tem permissão para fazer isso.",
+      },
+      authentication: {
+        en: "Sign in again to confirm it's you.",
+        pt: "Inicie sessão novamente para confirmar que é você.",
+      },
+      closed: {
+        en: "Calendar isn't open to this account yet.",
+        pt: "O Calendário ainda não está aberto a esta conta.",
+      },
+    },
     allDay: { en: "All Day", pt: "Todo o Dia" },
     copy: { en: "Copy", pt: "Copiar" },
     copied: { en: "Copied", pt: "Copiado" },
@@ -332,6 +351,84 @@ export const CALENDAR_WORDS = {
     },
     passkey: { en: "Unlock With a Passkey", pt: "Desbloquear com uma Chave de Acesso" },
     recoveryPhrase: { en: "Use Your Recovery Phrase", pt: "Usar a Frase de Recuperação" },
+  },
+  /**
+   * A folder's key rotation: a member's account or Access was deleted, so the calendar needs a new key before anything
+   * is added. A member who may share renews it (`renew…`); the others read and wait (`waiting…`). `refused`: a write
+   * the server refused meanwhile (`failureWords`).
+   */
+  rotation: {
+    renewTitle: { en: "Someone Left This Folder", pt: "Alguém Saiu Desta Pasta" },
+    renewDescription: {
+      en: "Give it a new key so they can't read anything added next.",
+      pt: "Dê-lhe uma nova chave para que não leia nada do que for adicionado a seguir.",
+    },
+    renew: { en: "Renew Key", pt: "Renovar Chave" },
+    renewing: { en: "Renewing…", pt: "A renovar…" },
+    renewed: { en: "Key renewed.", pt: "Chave renovada." },
+    waitingTitle: { en: "Waiting for a New Key", pt: "À Espera de uma Nova Chave" },
+    waitingDescription: {
+      en: "Someone left this folder. You can read it, and you can add to it again once a member who shares it renews its key.",
+      pt: "Alguém saiu desta pasta. Pode lê-la, e poderá voltar a adicionar quando um membro que a partilha renovar a sua chave.",
+    },
+    refused: {
+      renew: {
+        en: "Someone left this folder: renew its key, then try again.",
+        pt: "Alguém saiu desta pasta: renove a sua chave e tente novamente.",
+      },
+      wait: {
+        en: "Someone left this folder: you can add to it again once a member who shares it renews its key.",
+        pt: "Alguém saiu desta pasta: poderá voltar a adicionar quando um membro que a partilha renovar a sua chave.",
+      },
+    },
+  },
+  reminderChannel: {
+    title: { en: "How Reminders Reach You", pt: "Como os Lembretes Chegam até Si" },
+    description: {
+      en: "Choose how each reminder tells you an event is coming. Pick one way or several. Only you are affected: everyone else in the calendar chooses for themselves.",
+      pt: "Escolha como cada lembrete lhe diz que um evento se aproxima. Escolha uma forma ou várias. Só se aplica a si: cada pessoa do calendário escolhe por si.",
+    },
+    defaultTitle: { en: "Default Reminder Channels", pt: "Canais Predefinidos dos Lembretes" },
+    defaultDescription: {
+      en: "Every reminder you haven't chosen for reaches you by these channels, in every calendar.",
+      pt: "Todos os lembretes para os quais não escolheu chegam até si por estes canais, em todos os calendários.",
+    },
+    defaultUse: { en: "Use My Default", pt: "Usar a Minha Predefinição" },
+    defaultInUse: { en: "Your Default", pt: "A Sua Predefinição" },
+    contact: { en: "Contact Communication", pt: "Comunicação por Contacto" },
+    contactDescription: {
+      en: "An email to the Contacts of your account.",
+      pt: "Um email para os Contactos da sua conta.",
+    },
+    application: { en: "Application Communication", pt: "Comunicação na Aplicação" },
+    applicationDescription: {
+      en: "A Communication in your account, shown in the bell at the top of the page.",
+      pt: "Uma Comunicação na sua conta, mostrada no sino no topo da página.",
+    },
+    device: { en: "Device Notification", pt: "Notificação no Dispositivo" },
+    deviceDescription: {
+      en: "A notification on the devices you allowed, such as this browser or your phone.",
+      pt: "Uma notificação nos dispositivos que permitiu, como este navegador ou o seu telemóvel.",
+    },
+    channelRequired: {
+      en: "Choose at least one channel, or use your default.",
+      pt: "Escolha pelo menos um canal, ou use a sua predefinição.",
+    },
+    devicesTitle: { en: "Devices", pt: "Dispositivos" },
+    devicesDescription: {
+      en: "The devices that show your Device Notifications. Remove one to stop its notifications.",
+      pt: "Os dispositivos que mostram as suas Notificações no Dispositivo. Remova um para parar as suas notificações.",
+    },
+    deviceAdd: { en: "Allow This Device", pt: "Permitir Este Dispositivo" },
+    deviceDelete: { en: "Remove Device", pt: "Remover Dispositivo" },
+    devicesNone: {
+      en: "No devices yet. Allow this one to get Device Notifications here.",
+      pt: "Ainda sem dispositivos. Permita este para receber aqui as Notificações no Dispositivo.",
+    },
+    deviceDenied: {
+      en: "This browser blocked notifications. Allow them in its settings, then try again.",
+      pt: "Este navegador bloqueou as notificações. Permita-as nas definições dele e tente de novo.",
+    },
   },
 } as const;
 
