@@ -170,6 +170,10 @@ const { events, skipped } = parseIcs(text, { timeZone: "Europe/Lisbon" });
     signature-checked; the member is found by `memberId`, or by `signingPublicKey` when it is missing, and the
     fingerprint is always the inviter's (a member with Share may invite, not only the owner). A TypeError when no
     member holds the inviter's key;
+  - `eventUnverifiedRead(): { id, folderId }[]`: the events the last `eventList` found failing their check (signed by
+    no member's key, or a ciphertext that doesn't open; deleted ones left out). They are never shown and never close
+    their calendar; an event a member wrote before their account was deleted still opens (their public keys stay with
+    the calendar as an anonymous former member).
   - `eventList({ from, to, folderIds? }): CalendarEventItem[]` (events touching the range, from every accepted
     calendar unless told, trash left out; expand them with `listOccurrences`; a `folderIds` entry that isn't one of
     the account's calendars, like another product's folder, is refused with a TypeError), `eventRead(eventId)`,
@@ -446,6 +450,10 @@ onMemberSet, onMemberRemove, onClose })`: Find an Account by Identifier (never b
   spinner on the button while it runs and a notification of the result (a refusal said by `failureWords`); without
   it, "Waiting for a New Key" (reads go on; the site disables every write to that calendar, and gives the
   `EventEditor` `readOnly` with this card as its `notice`).
+- **`event-unverified-notice`** `EventUnverifiedNotice({ locale, calendar: { name, color }, count, className? })`: the
+  card for a calendar's events that failed their check (signed by no member's key, or a ciphertext that doesn't open),
+  "1 Event Can't Be Verified" / "N Events Can't Be Verified", never anything about them; the calendar client's
+  `eventUnverifiedRead()` gives them (`{ id, folderId }[]`, from the last `eventList`), so the rest of the calendar opens.
 - **`calendar-locked`** `CalendarLocked({ locale, onPasskeyUnlock?, onRecoveryPhraseUse, pending?, className? })`:
   "Your Data Is Locked", why, and the two ways to open it (Unlock With a Passkey, Use Your Recovery Phrase), passed
   in: the unlock itself is the encryption library's.

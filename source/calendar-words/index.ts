@@ -382,6 +382,27 @@ export const CALENDAR_WORDS = {
       },
     },
   },
+  /**
+   * Events of a calendar that failed their check (signed by no member's key, or a ciphertext that doesn't open): never
+   * shown, counted on one card per calendar, so the rest of the calendar opens.
+   */
+  unverified: {
+    title: {
+      en: (count: number) => (count === 1 ? "1 Event Can't Be Verified" : `${count} Events Can't Be Verified`),
+      pt: (count: number) =>
+        count === 1 ? "1 Evento Não Pode Ser Verificado" : `${count} Eventos Não Podem Ser Verificados`,
+    } as CalendarCountText,
+    description: {
+      en: (count: number) =>
+        count === 1
+          ? "It was changed, or signed by someone who isn't a member, so it isn't shown. Everything else in this calendar is."
+          : "They were changed, or signed by someone who isn't a member, so they aren't shown. Everything else in this calendar is.",
+      pt: (count: number) =>
+        count === 1
+          ? "Foi alterado, ou assinado por alguém que não é membro, por isso não é mostrado. Tudo o resto deste calendário é."
+          : "Foram alterados, ou assinados por alguém que não é membro, por isso não são mostrados. Tudo o resto deste calendário é.",
+    } as CalendarCountText,
+  },
   reminderChannel: {
     title: { en: "How Reminders Reach You", pt: "Como os Lembretes Chegam até Si" },
     description: {
