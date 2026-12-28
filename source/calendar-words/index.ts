@@ -355,14 +355,16 @@ export const CALENDAR_WORDS = {
   reminderChannel: {
     title: { en: "How Reminders Reach You", pt: "Como os Lembretes Chegam até Si" },
     description: {
-      en: "Choose how each reminder tells you an event is coming. Pick one way or several.",
-      pt: "Escolha como cada lembrete lhe diz que um evento se aproxima. Escolha uma forma ou várias.",
+      en: "Choose how each reminder tells you an event is coming. Pick one way or several. Only you are affected: everyone else in the calendar chooses for themselves.",
+      pt: "Escolha como cada lembrete lhe diz que um evento se aproxima. Escolha uma forma ou várias. Só se aplica a si: cada pessoa do calendário escolhe por si.",
     },
     defaultTitle: { en: "Default Reminder Channels", pt: "Canais Predefinidos dos Lembretes" },
     defaultDescription: {
-      en: "New reminders start with these channels. Reminders you already have keep their own.",
-      pt: "Os novos lembretes começam com estes canais. Os lembretes que já tem mantêm os seus.",
+      en: "Every reminder you haven't chosen for reaches you by these channels, in every calendar.",
+      pt: "Todos os lembretes para os quais não escolheu chegam até si por estes canais, em todos os calendários.",
     },
+    defaultUse: { en: "Use My Default", pt: "Usar a Minha Predefinição" },
+    defaultInUse: { en: "Your Default", pt: "A Sua Predefinição" },
     contact: { en: "Contact Communication", pt: "Comunicação por Contacto" },
     contactDescription: {
       en: "An email to the Contacts of your account.",
@@ -379,8 +381,8 @@ export const CALENDAR_WORDS = {
       pt: "Uma notificação nos dispositivos que permitiu, como este navegador ou o seu telemóvel.",
     },
     channelRequired: {
-      en: "Choose at least one channel, or the reminder reaches no one.",
-      pt: "Escolha pelo menos um canal, ou o lembrete não chega a ninguém.",
+      en: "Choose at least one channel, or use your default.",
+      pt: "Escolha pelo menos um canal, ou use a sua predefinição.",
     },
     devicesTitle: { en: "Devices", pt: "Dispositivos" },
     devicesDescription: {

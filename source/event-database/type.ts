@@ -24,9 +24,9 @@ export interface EventDatabase {
   event_reminder: Row<{ item_id: string; offset_seconds: number }>;
   event_reminder_sent: Row<{ event_reminder_id: string; occurrence_starts_at: Date }>;
   event_reminder_delivery: Row<{ event_reminder_id: string; occurrence_starts_at: Date; account_id: string }>;
-  event_reminder_contact: Row<{ event_reminder_id: string }>;
-  event_reminder_application: Row<{ event_reminder_id: string }>;
-  event_reminder_device: Row<{ event_reminder_id: string }>;
+  event_reminder_contact: Row<{ event_reminder_id: string; account_id: string }>;
+  event_reminder_application: Row<{ event_reminder_id: string; account_id: string }>;
+  event_reminder_device: Row<{ event_reminder_id: string; account_id: string }>;
   event_reminder_default_contact: Row<{ account_id: string }>;
   event_reminder_default_application: Row<{ account_id: string }>;
   event_reminder_default_device: Row<{ account_id: string }>;

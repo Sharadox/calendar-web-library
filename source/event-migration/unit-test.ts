@@ -9,9 +9,8 @@ test("makes the migrations of the events' tables, beside the folders' item table
   const [migration, delivery, channel, ...rest] = createEventMigrations({ schema: "calendar" });
   expect(rest).toEqual([]);
   expect(channel!.name).toBe("0003-event-reminder-channel");
-  expect(channel!.sql).toContain(
-    "insert into event_reminder_contact (event_reminder_id) select id from event_reminder;",
-  );
+  expect(channel!.sql).not.toContain("insert into event_reminder_contact");
+  expect(channel!.sql).toContain("constraint event_reminder_contact_key unique (event_reminder_id, account_id)");
   expect(channel!.sql).toContain(
     "insert into event_reminder_delivery_contact (event_reminder_delivery_id) select id from event_reminder_delivery;",
   );

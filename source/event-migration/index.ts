@@ -127,16 +127,25 @@ function reminderChannelMigration(schema: string, accountTable: string): string 
   return `
       ${typeCountMigration(schema)}
 
-      -- How each reminder reaches people (presence, at least one): Contact Communication (email to their Contacts),
-      -- Application Communication (the account system's Communications, in the bell), Device Notification (Web Push).
-      -- Reminders made before the channels kept emailing: they get the contact channel.
+      -- How a reminder reaches each member, by their own choice (presence per reminder and member): Contact
+      -- Communication (email to their Contacts), Application Communication (the account system's Communications, in
+      -- the bell), Device Notification (Web Push). A member without rows for a reminder gets their default.
       ${channels("event_reminder")
-        .map((table) => createTypeTable(table, "event_reminder"))
+        .map(
+          (table) => `
+      create table ${table} (
+        ${ID},
+        event_reminder_id uuid not null references event_reminder (id) on delete cascade,
+        account_id uuid not null references ${accountTable} (id) on delete cascade,
+        constraint ${table}_key unique (event_reminder_id, account_id)
+      );
+      create index ${table}_account on ${table} (account_id);
+      select audit_columns('${table}');`,
+        )
         .join("")}
-      insert into event_reminder_contact (event_reminder_id) select id from event_reminder;
-      ${createTypeCheck("event_reminder", channels("event_reminder"), "at-least-one", { name: "event_reminder_channel" })}
 
-      -- An account's default channels for its new reminders (presence; none at all: Contact Communication only).
+      -- An account's default channels, for every reminder it chose nothing for (presence; none at all: Contact
+      -- Communication only).
       ${channels("event_reminder_default")
         .map((table) => createTypeTable(table, accountTable, { column: "account_id" }))
         .join("")}
