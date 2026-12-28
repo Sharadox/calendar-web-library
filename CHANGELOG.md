@@ -4,7 +4,7 @@ What changed in each version of `@sharadox/calendar-web-library`, newest first.
 
 ## 0.7.3
 
-EventEditor renderReminder(offsetSeconds, index): a site's own content under each reminder row, for existing and new reminders (Sharadox Calendar's per-reminder channels); nothing unless given. Each row is now a data-reminder group holding the select, Remove and that content. time-web-library 0.6.0-development.78, and interface-web-library 0.7.2-development.147 (on time 0.6), so one copy of time-web-library.
+EventEditor renderReminder(offsetSeconds, index): a site's own content under each reminder row, for existing and new reminders (Sharadox Calendar's per-reminder channels); nothing unless given. Each row is now a data-reminder group holding the select, Remove and that content.
 
 ## 0.7.2
 
