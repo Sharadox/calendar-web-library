@@ -154,9 +154,12 @@ const { events, skipped } = parseIcs(text, { timeZone: "Europe/Lisbon" });
   - `calendarRotate(folderId)`: a calendar whose `rotation` is pending (a member's account or Access was deleted:
     encrypted-folder-web-library's migration `0004-member-delete-rotation`) gets its new key, given by a member who
     may share (`permission.share`; folder-client's `folderRotate`); a 409 conflict when nothing is pending. Until
-    then the folder server refuses creating, writing and moving events into it with a 409 conflict, which the client
+    then the folder server refuses creating, writing and moving events into it with a 409 (reason `rotation` from
+    encrypted-folder-web-library 0.7; `conflict` from older servers, and for a stale generation), which the client
     throws marked `rotation`: `"renew"` when this account may share the calendar, `"wait"` when it can't
-    (`CalendarRotationRefusal`; `failureWords` says each). Reading, deleting and restoring go on;
+    (`CalendarRotationRefusal`; `failureWords` says each). A `rotation` reason is marked from the calendars already
+    read here (read again only when unknown); a `conflict` reads the calendars again and is marked only if one now
+    waits. Reading, deleting and restoring go on;
   - `calendarPersonalEnsure({ metadata }): Calendar`: the account's default ("Personal") calendar, made with
     `metadata` on the first visit and returned as it is afterwards; made only once even when two tabs or devices ask
     at the same time (the one refused with `default-exists` reads the list again and returns the default). Any other

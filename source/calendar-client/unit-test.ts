@@ -536,3 +536,139 @@ test("any other refusal goes through unmarked: another status, a conflict withou
     rotation: "renew",
   });
 });
+
+/** A folder client whose writes answer 409 `rotation` (encrypted-folder-web-library 0.7's own reason), counting reads. */
+const rotating = (share: boolean) => {
+  const calls = { folderList: 0, itemRead: 0 };
+  const refuse = async () => {
+    throw new FolderApiError(409, "rotation");
+  };
+  const folderClient = {
+    folderList: async () => {
+      calls.folderList += 1;
+      return [
+        {
+          id: "family",
+          generation: 1,
+          metadata: { name: "Family", color: "#000", description: "" },
+          permission: { write: true, delete: true, share },
+          owner: share,
+          rotation: true,
+          invitation: false,
+          default: false,
+          inviter: { signingPublicKey: "", fingerprint: "" },
+        },
+      ];
+    },
+    itemRead: async () => {
+      calls.itemRead += 1;
+      return {
+        id: "event",
+        folderId: "family",
+        content: content("Dinner"),
+        readable: schedule("2027-01-04T19:00:00Z"),
+        deleted: false,
+      };
+    },
+    itemList: async () => ({
+      items: [
+        {
+          id: "event",
+          folderId: "family",
+          content: content("Dinner"),
+          readable: schedule("2027-01-04T19:00:00Z"),
+          deleted: false,
+        },
+      ],
+      nextCursor: null,
+    }),
+    itemCreate: refuse,
+    itemWrite: refuse,
+    itemMove: refuse,
+  };
+  return { calls, calendar: createCalendarClient({ folderClient: folderClient as never, productId: "x" }) };
+};
+
+test("a 409 rotation is marked from the calendar already read here, with no read again: renew or wait", async () => {
+  for (const [share, mark] of [
+    [true, "renew"],
+    [false, "wait"],
+  ] as const) {
+    const { calls, calendar } = rotating(share);
+    await calendar.calendarList();
+    await calendar.eventList({ from: "2027-01-01T00:00:00Z", to: "2027-02-01T00:00:00Z" });
+    const before = { ...calls };
+    expect(await thrown(calendar.eventCreate("family", content("A"), schedule("2027-01-05T09:00:00Z")))).toMatchObject({
+      status: 409,
+      reason: "rotation",
+      rotation: mark,
+    });
+    expect(await thrown(calendar.eventWrite("event", content("B"), schedule("2027-01-05T09:00:00Z")))).toMatchObject({
+      rotation: mark,
+    });
+    expect(await thrown(calendar.eventMove("event", "family"))).toMatchObject({ rotation: mark });
+    expect(calls).toEqual(before);
+  }
+});
+
+test("a 409 rotation with nothing read here yet reads the calendars (and the event's place) once, then marks it", async () => {
+  const { calls, calendar } = rotating(true);
+  expect(await thrown(calendar.eventCreate("family", content("A"), schedule("2027-01-05T09:00:00Z")))).toMatchObject({
+    rotation: "renew",
+  });
+  expect(calls).toEqual({ folderList: 1, itemRead: 0 });
+  const fresh = rotating(false);
+  expect(
+    await thrown(fresh.calendar.eventWrite("event", content("B"), schedule("2027-01-05T09:00:00Z"))),
+  ).toMatchObject({
+    rotation: "wait",
+  });
+  expect(fresh.calls).toEqual({ folderList: 1, itemRead: 1 });
+  // Read once, the event's place is known: a second refusal reads nothing.
+  expect(
+    await thrown(fresh.calendar.eventWrite("event", content("B"), schedule("2027-01-05T09:00:00Z"))),
+  ).toMatchObject({
+    rotation: "wait",
+  });
+  expect(fresh.calls).toEqual({ folderList: 1, itemRead: 1 });
+  // A calendar that isn't one of this account's, even read again, stays unmarked.
+  const unknown = await thrown(fresh.calendar.eventCreate("elsewhere", content("A"), schedule("2027-01-05T09:00:00Z")));
+  expect(unknown).toMatchObject({ reason: "rotation" });
+  expect(unknown).not.toHaveProperty("rotation");
+  expect(fresh.calls.folderList).toBe(2);
+});
+
+test("a 409 rotation it can't place stays as it came: the event's place or the calendars can't be read", async () => {
+  const refusal = new FolderApiError(409, "rotation");
+  const offline = async () => {
+    throw new Error("offline");
+  };
+  const calendar = createCalendarClient({
+    folderClient: {
+      folderList: offline,
+      itemRead: offline,
+      itemCreate: async () => {
+        throw refusal;
+      },
+      itemWrite: async () => {
+        throw refusal;
+      },
+    } as never,
+    productId: "x",
+  });
+  expect(await thrown(calendar.eventWrite("event", content("B"), schedule("2027-01-05T09:00:00Z")))).toBe(refusal);
+  expect(await thrown(calendar.eventCreate("family", content("A"), schedule("2027-01-05T09:00:00Z")))).toBe(refusal);
+  expect(refusal).not.toHaveProperty("rotation");
+  // A 409 of another reason is neither: thrown as it came.
+  const other = new FolderApiError(409, "something-new");
+  const another = createCalendarClient({
+    folderClient: {
+      itemCreate: async () => {
+        throw other;
+      },
+    } as never,
+    productId: "x",
+  });
+  expect(await thrown(another.eventCreate("family", content("A"), schedule("2027-01-05T09:00:00Z")))).toBe(other);
+  expect(other).not.toHaveProperty("rotation");
+});
