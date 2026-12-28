@@ -2,6 +2,10 @@
 
 What changed in each version of `@sharadox/calendar-web-library`, newest first.
 
+## 0.7.2
+
+EventEditor renderReminder(offsetSeconds, index): a site's own content under each reminder row, for existing and new reminders (Sharadox Calendar's per-reminder channels); nothing unless given. Each row is now a data-reminder group holding the select, Remove and that content.
+
 ## 0.7.1
 
 encrypted-folder-web-library 0.6.1-development.41, which pins end-to-end-encryption-web-library 0.5.0-development.28 itself: the scoped override is gone.

@@ -61,6 +61,13 @@
   color: $soft;
   font-size: $label-size;
 }
+:where(.reminder) {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  min-width: 0;
+}
 :where(.adding) {
   display: flex;
   flex-wrap: wrap;

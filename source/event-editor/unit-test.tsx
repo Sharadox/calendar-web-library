@@ -461,3 +461,33 @@ test("read-only (its calendar waits for a new key): the notice shows above the e
   fireEvent.click(within(dialog()).getByRole("button", { name: "Cancel" }));
   expect(onClose).toHaveBeenCalled();
 });
+
+test("renderReminder shows its content under each reminder row, with that reminder's offset and place", () => {
+  const renderReminder = vi.fn((offsetSeconds: number, index: number) => (
+    <p data-testid={`slot-${index}`}>{`Channels for ${offsetSeconds} at ${index}`}</p>
+  ));
+  editor({ event: { ...DRAFT, reminders: [5400, 600] }, renderReminder });
+  const first = within(dialog()).getByTestId("slot-0");
+  expect(first.textContent).toBe("Channels for 5400 at 0");
+  expect(within(dialog()).getByTestId("slot-1").textContent).toBe("Channels for 600 at 1");
+  // Under its own row: the row's select comes before it, in the same reminder.
+  const row = first.closest("[data-reminder]")!;
+  expect(row.getAttribute("data-reminder")).toBe("0");
+  expect(within(row as HTMLElement).getByRole("combobox", { name: "Reminder 1" })).toBeTruthy();
+  expect(
+    within(row as HTMLElement)
+      .getByRole("combobox", { name: "Reminder 1" })
+      .compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  // A changed or new reminder is rendered again with its own offset.
+  choose("Reminder 2", "1 Day Before");
+  expect(within(dialog()).getByTestId("slot-1").textContent).toBe("Channels for 86400 at 1");
+  fireEvent.click(within(dialog()).getByRole("button", { name: "Add Reminder" }));
+  expect(within(dialog()).getByTestId("slot-2")).toBeTruthy();
+});
+
+test("without renderReminder, a reminder row holds only its select and Remove", () => {
+  editor({ event: { ...DRAFT, reminders: [5400] } });
+  const row = dialog().querySelector('[data-reminder="0"]')!;
+  expect(row.querySelectorAll("p")).toHaveLength(0);
+});

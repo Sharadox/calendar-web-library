@@ -70,6 +70,11 @@ export interface EventEditorProperties {
   readOnly?: boolean;
   /** Shown above the event: calendar-rotation-notice's card while its calendar waits for a new key. */
   notice?: ReactNode;
+  /**
+   * Shown under each reminder row, given that reminder's offset (seconds before the start) and its place in the list:
+   * for a site's own per-reminder settings (Sharadox Calendar's channels). Nothing unless given.
+   */
+  renderReminder?: (offsetSeconds: number, index: number) => ReactNode;
   /** The encryption badges' words (interface-web-library's `ENCRYPTION_BADGE_WORDS` in the reader's language unless told). */
   encryptionWords?: EncryptionBadgeWords;
 }
