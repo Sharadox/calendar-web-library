@@ -2,6 +2,10 @@
 
 What changed in each version of `@sharadox/calendar-web-library`, newest first.
 
+## 0.7.1
+
+encrypted-folder-web-library 0.6.1-development.41, which pins end-to-end-encryption-web-library 0.5.0-development.28 itself: the scoped override is gone.
+
 ## 0.7.0
 
 Folder key rotation: calendarRotate gives a calendar its new key once a member's account or Access was deleted; writes refused meanwhile are marked rotation (renew or wait) and said by failureWords; CalendarRotationNotice (Someone Left This Folder with Renew Key, or Waiting for a New Key); EventEditor readOnly and notice. encrypted-folder-web-library 0.6.0 and end-to-end-encryption-web-library 0.5.0.
