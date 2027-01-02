@@ -1,21 +1,828 @@
-# calendar-web-library
+# @sharadox/calendar-web-library
 
 > End-to-end encrypted calendars: events, recurrence (RFC 5545), time zones, reminders, ICS import and export, and the calendar's views and editor.
 
-This file describes the repository itself, for language models and agents.
+Full documentation: https://sharadox.com/en/documentation/calendar-web-library
 
-- Repository: https://github.com/Sharadox/calendar-web-library (Sharadox organization; main branch `index`, work on `<feature>.development` → `development` → `index`)
-- Agents: AGENTS.md (purpose, layout, commands, rules, how its specialist agent works); the workspace guide is https://github.com/Sharadox/sharadox-tool/blob/index/AGENTS.md
-- Commands: pnpm install, pnpm test:unit, pnpm build, pnpm lint, pnpm type-check, pnpm verify
-- License: Sharadox Open Source License (Licença de Código Aberto Sharadox) 0.3.0; LICENSE.md links the binding Portuguese text (source/license/portuguese.md) and the English translation (source/license/english.md)
+End-to-end encrypted calendars: events, recurrence (RFC 5545), time zones, reminders, ICS import and export, and the calendar's views and editor.
 
-## What it does
+An event's title, notes, place and guests are its item's content, end-to-end encrypted by
+[`@sharadox/end-to-end-encryption-web-library`](https://github.com/Sharadox/end-to-end-encryption-web-library)'s
+folder client. Its schedule (times, time zone, all-day, recurrence rule, exclusions, reminders) stays readable to the
+server, so reminders can be sent: an interface marks it Not Encrypted. Each calendar is a Folder, whose encrypted
+metadata is `{ name, color, description }`. Generic and unbranded: any product can use it.
 
-- Generic and unbranded. An event's title, notes, place and guests are end-to-end encrypted (an item of @sharadox/end-to-end-encryption-web-library's folder client); its schedule stays readable so reminders can be sent. Each calendar is a Folder with metadata { name, color, description }.
-- Events and calendars (import @sharadox/calendar-web-library/<module>): event-content (EventContent, eventContentSchema), event-schedule (EventSchedule, eventScheduleSchema, isInstant, isAllDayDate, isTimeZone), occurrence (Occurrence, occurrenceSchema), calendar-metadata (CalendarMetadata, calendarMetadataSchema).
-- Time zones and recurrence (Temporal, native or temporal-polyfill; wall time in the event's zone): temporal, recurrence-parse (parseRecurrence: DAILY/WEEKLY/MONTHLY/YEARLY, INTERVAL, COUNT, UNTIL, BYDAY with ordinals, BYMONTHDAY, BYMONTH, BYSETPOS, WKST; anything else throws RecurrenceError), recurrence-format, recurrence-error, recurrence-expand (expandRecurrence), recurrence-end (findRecurrenceEnd), occurrence-list (listOccurrences: sorted occurrences in a range, all-day events on the viewer's days, capped), event-schedule-check (checkEventSchedule, isEventSchedule).
-- ICS (RFC 5545): ics-parse (parseIcs: Google and Proton exports, never throws for one bad event, answers { events, skipped }, each skip with an IcsSkipReason identifier: unterminated, cancelled, missing-start, unknown-time-zone, unsupported-rule, duplicate, invalid; ICS_SKIP_REASONS lists them), ics-format (formatIcs: PRODID from the caller, VTIMEZONE, folded to 75 octets, CRLF), ics-line, ics-duration, time-zone-resolve (IANA and Windows zone names).
-- Interface pieces (React client components on @sharadox/interface-web-library; words in calendar-words, "en" or "pt"; data as props, occurrences already expanded: the core's Occurrence { eventId, folderId, start, end, allDay, recurring, title, color }, listOccurrences' output as it is): calendar-toolbar (CalendarToolbar), month-view (MonthView), time-grid-view (TimeGridView: drag or press to create; by keyboard, roving hour slots, Enter or Space create an hour), week-view (WeekView), day-view (DayView), agenda-view (AgendaView), event-editor (EventEditor: EventDraft in and out, onSave(draft, scope) answering true once saved, each field carries interface-web-library's EncryptionBadge, words from ENCRYPTION_BADGE_WORDS or encryptionWords, renderReminder(offsetSeconds, index) under each reminder row), calendar-list (CalendarList: Accept Invitation opens calendar-invitation-dialog, CalendarInvitationDialog, showing the sharer and their fingerprint first), calendar-form-dialog (CalendarFormDialog), calendar-delete-dialog, calendar-share-dialog (CalendarShareDialog: find by Identifier, fingerprints, permissions, members), fingerprint-text, calendar-import-dialog (CalendarImportDialog: ImportSummary { imported, skipped: { reason: IcsSkipReason, line }[] }, every reason translated), calendar-locked (CalendarLocked), event-unverified-notice (EventUnverifiedNotice: "N Events Can't Be Verified" for the events the calendar client's eventUnverifiedRead() lists from the last eventList, never their content; such an event never closes its calendar), calendar-rotation-notice (CalendarRotationNotice: "Someone Left This Folder" with Renew Key for a member who may share, else "Waiting for a New Key"; EventEditor readOnly and notice while its calendar waits); helpers failure-words (failureWords(error): a rejected change's refusal said plainly: prohibition, authorization, authentication, closed; else the generic words), occurrence-layout, calendar-period, repeat-rule (RRULE presets), reminder-offset, time-zone-select, calendar-color
-- Client: calendar-client (createCalendarClient({ folderClient, productId }) over end-to-end-encryption-web-library's folder-client: calendarList/Create/Rename/Delete/Rotate (calendarRotate(folderId): a new key once a member's account or Access was deleted; creating, writing or moving events into a calendar waiting for it throws a 409 (reason rotation, or conflict from older servers) marked rotation "renew" or "wait" from the calendar already read, said by failureWords) (calendarCreate(metadata, { default? }); Calendar.default marks the account's own default), calendarPersonalEnsure({ metadata }) (the account's default "Personal" calendar, made once even when two tabs ask at once: a 409 default-exists rereads the list), calendarSharerRead(calendar) (who invited this account: the inviter member, with the inviter's fingerprint, never the owner's), eventList({ from, to, folderIds? }), eventRead/Create/Write/Move/Delete/Restore, icsImport(folderId, text) de-duplicated by UID, icsExport(folderId); only folders whose metadata is calendar-shaped are calendars: others never list, and eventList folderIds or icsExport on them are refused).
-- Server (any schema, beside encrypted-folder-web-library's tables): event-migration, event-migrate (migrateEvent), calendar-readable (calendarReadable: the FolderContext readable hook), event-schedule-store (writeEventSchedule, readEventSchedules, readEventRange), reminder-due (listDueReminders: due reminders with member account ids and each member's channels, no titles), reminder-sent (markReminderSent), reminder-delivery (markReminderDelivered, listReminderDeliveries: per-member, per-channel deliveries so retries skip those done; channel "contact" when left out), reminder-channel (ReminderChannel "contact" | "application" | "device": Contact Communication, Application Communication, Device Notification; chosen per member and reminder: REMINDER_CHANNELS, checkReminderChannels, setReminderChannels({ itemId, offsetSeconds, accountId, channels }), clearReminderChannels (back to the default), readReminderChannels({ itemIds, accountId }) with own or default, readMemberReminderChannels for the queue; a member with no choice gets their default, else contact), reminder-default (setReminderDefault, readReminderDefault: an account's default, Contact Communication only until chosen), device-subscription (addDeviceSubscription, listDeviceSubscriptions, readDevicePushSubscriptions, deleteDeviceSubscription, deleteDeviceSubscriptionByEndpoint, deviceSubscriptionColumns: Web Push subscriptions Encrypted on Our Servers with field-encryption-web-library, endpoint unique by blind index), event-database, test-event-database (PGlite).
-- Full API: README.md.
+## API
+
+Every module is imported by its path: `@sharadox/calendar-web-library/<module>`, its types from
+`@sharadox/calendar-web-library/<module>/type`.
+
+### Events and calendars
+
+#### `event-content`
+
+- `type EventContent = { version: 1; title: string; notes: string; place: string; guests: { name: string; email: string }[]; uid: string }`:
+  the encrypted part of an event (every string may be empty, never absent; `uid` is the ICS UID, kept for re-imports).
+- `EVENT_CONTENT_VERSION`: `1`.
+- `eventContentSchema`: the zod schema of `EventContent`.
+
+```ts
+const content = eventContentSchema.parse(item.content);
+```
+
+#### `event-schedule`
+
+- `type EventSchedule = { start: string; end: string; timeZone: string; allDay: boolean; rule: string | null; exclusions: string[]; reminders: number[] }`:
+  the readable part. A timed event's `start`, `end` and `exclusions` are UTC instants (`2027-01-04T10:00:00Z`); an
+  all-day event's are plain dates (`2027-04-25`), `end` exclusive. `rule` is an RRULE value without `RRULE:`;
+  `reminders` are seconds before the start (negative: after).
+- `eventScheduleSchema`: the zod schema (the times' form for the kind, end not before start, a known IANA zone, at
+  most 20 distinct reminders within a year, at most 1 000 exclusions).
+- `isInstant(text)`, `isAllDayDate(text)`, `isTimeZone(timeZone)`: the form checks it uses.
+
+#### `occurrence`
+
+- `type Occurrence = { eventId: string; folderId: string; start: string; end: string; allDay: boolean; recurring: boolean; title: string; color: string }`:
+  one time an event happens, as the views draw it.
+- `occurrenceSchema`: its zod schema.
+
+#### `calendar-metadata`
+
+- `type CalendarMetadata = { name: string; color: string; description: string }`: a calendar's Folder metadata.
+- `calendarMetadataSchema`: its zod schema (a name and a color required).
+
+### Time zones and recurrence
+
+Dates and times are computed with [Temporal](https://tc39.es/proposal-temporal/): the platform's own where there is
+one (Node 26, current browsers), [`temporal-polyfill`](https://github.com/fullcalendar/temporal-polyfill) elsewhere.
+A recurrence is expanded in the event's own time zone and wall time, so a 09:00 meeting stays at 09:00 when the
+clocks change (a time the clocks skip moves forward by the jump; a time they repeat is its first). The RFC 5545
+examples are its test vectors. (`@sharadox/time-web-library` was checked first: it reads zones to the minute and
+takes the later of a repeated time, which RFC 5545 doesn't, so Temporal is used directly.)
+
+#### `temporal`
+
+- `Temporal`: native or the polyfill. `chooseTemporal(scope)`: the choice, for tests.
+
+#### `recurrence-parse`, `recurrence-format`, `recurrence-error`
+
+- `parseRecurrence(text): RecurrenceRule`: reads an RRULE value. Supported: FREQ DAILY, WEEKLY, MONTHLY, YEARLY;
+  INTERVAL; COUNT (at most `COUNT_MAXIMUM`, 10 000) or UNTIL (a UTC time, a floating time or a date); BYDAY (ordinals
+  such as `2MO` and `-1FR` in MONTHLY and YEARLY rules); BYMONTHDAY (negatives from the month's end; not in WEEKLY);
+  BYMONTH; BYSETPOS (with another BY part); WKST. Anything else (HOURLY and finer, BYWEEKNO, BYYEARDAY, BYHOUR…)
+  throws `RecurrenceError` with the reason.
+- `formatRecurrence(rule): string`: writes it back in one canonical order, defaults left out.
+- `type RecurrenceRule = { frequency; interval; count; until: { kind: "instant" | "floating" | "date"; value } | null; byDay: { weekday; ordinal }[]; byMonthDay; byMonth; bySetPosition; weekStart }`; `WEEKDAYS`.
+
+#### `recurrence-expand`
+
+- `expandRecurrence(schedule, { from?, to?, limit? }): { start: string; end: string }[]`: the occurrences touching
+  [`from`, `to`) in the schedule's own form (instants, or dates for all-day events), in order, at most `limit`
+  (`OCCURRENCE_LIMIT`, 10 000). The start is always the first occurrence; COUNT and UNTIL apply before the
+  exclusions; each occurrence lasts as long as the first. Nothing past year 9999.
+
+#### `recurrence-end`
+
+- `findRecurrenceEnd(schedule): string | null`: when the last occurrence ends (for range queries); null when the
+  event repeats forever, or until more than a hundred years after its start.
+
+#### `occurrence-list`
+
+- `listOccurrences(events, { from, to, timeZone, limit? }): Occurrence[]`: every occurrence of
+  `{ eventId, folderId, title, color, schedule }[]` in [`from`, `to`) (UTC instants), sorted by start, all-day
+  events on the viewer's own days in `timeZone`, at most `limit` (the earliest kept). This is what a site gives the
+  views.
+
+#### `event-schedule-check`
+
+- `checkEventSchedule(value): EventSchedule`: the shape and the rule's grammar; throws otherwise.
+  `isEventSchedule(value): boolean`.
+
+### ICS import and export (RFC 5545)
+
+#### `ics-parse`
+
+- `parseIcs(text, { timeZone }): { events: { content: EventContent; schedule: EventSchedule }[]; skipped: { reason: IcsSkipReason; line: number }[] }`.
+  Reads Google Calendar and Proton Calendar exports (and others): unfolded lines, escapes; DTSTART with DTEND,
+  DURATION or neither; dates (all-day), UTC, TZID (IANA, Windows names, path-like TZIDs) and floating times (in the
+  file's `X-WR-TIMEZONE`, else `timeZone`); RRULE; EXDATE; RECURRENCE-ID overrides become their own events (their
+  `uid` is `<UID>/<original start>`), the original occurrence excluded from the repeating event; DISPLAY and EMAIL
+  VALARMs (relative, end-related or absolute TRIGGER) as reminders; SUMMARY, DESCRIPTION, LOCATION; ORGANIZER and
+  ATTENDEE as guests; UID. VTIMEZONE is ignored. A cancelled, repeated (the same UID and RECURRENCE-ID) or
+  unreadable event is skipped with its reason and the line its VEVENT began on: it never throws for one bad event.
+- `type IcsSkipReason`, a fixed identifier for an interface to translate (never text): `unterminated` (END:VEVENT
+  missing), `cancelled`, `missing-start` (no DTSTART), `unknown-time-zone`, `unsupported-rule` (an RRULE it can't
+  read or expand, such as HOURLY), `duplicate` (a UID already read in the file), `invalid` (anything else unreadable:
+  a date, a duration, an end before its start). `ICS_SKIP_REASONS` lists them all.
+
+```ts
+const { events, skipped } = parseIcs(text, { timeZone: "Europe/Lisbon" });
+```
+
+#### `ics-format`
+
+- `formatIcs(events, { productId, name?, stamp? }): string`: a VCALENDAR with the caller's PRODID, `X-WR-CALNAME`
+  when named, `X-WR-TIMEZONE` (the zone most events use), a VTIMEZONE for each zone used, every timed event in its
+  zone's wall time (TZID), all-day events in dates, RRULE (UNTIL in UTC), EXDATE, guests as ATTENDEE, reminders as
+  DISPLAY VALARMs, the content's UID (else the event's `id`). Lines folded to 75 octets, CRLF endings. What it writes,
+  `parseIcs` reads back the same.
+
+#### `ics-line`, `ics-duration`, `time-zone-resolve`
+
+- `readIcsLines(text)`, `unescapeIcsText(value)`, `escapeIcsText(text)`, `foldIcsLine(line)`: the line level.
+- `parseIcsDuration(text): number | null` (signed seconds), `formatIcsDuration(seconds)`.
+- `resolveTimeZone(tzid): string | null`; `WINDOWS_TIME_ZONES`.
+
+### The calendar client
+
+#### `calendar-client`
+
+- `createCalendarClient({ folderClient, productId, timeZone?, pageSize? }): CalendarClient`, built on
+  [`@sharadox/end-to-end-encryption-web-library/folder-client`](https://github.com/Sharadox/end-to-end-encryption-web-library)
+  (so it runs the same in a browser, in Node, for agents and later on mobile). Content is encrypted by the folder
+  client; the schedule goes beside it as `readable` and is checked again when read back (it isn't signed). Methods:
+  - `calendarList(): Calendar[]` (folders whose metadata is a calendar's; each `Calendar` carries folder-client's
+    `default`, true only on the caller's own default), `calendarCreate(metadata, { default? }): id` (with
+    `default: true` the account's default calendar, at most one: another is refused with a `FolderApiError` of
+    status 409 and reason `default-exists`), `calendarRename(folderId, metadata)`, `calendarDelete(folderId)`;
+  - `calendarRotate(folderId)`: a calendar whose `rotation` is pending (a member's account or Access was deleted:
+    encrypted-folder-web-library's migration `0004-member-delete-rotation`) gets its new key, given by a member who
+    may share (`permission.share`; folder-client's `folderRotate`); a 409 conflict when nothing is pending. Until
+    then the folder server refuses creating, writing and moving events into it with a 409 (reason `rotation` from
+    encrypted-folder-web-library 0.7; `conflict` from older servers, and for a stale generation), which the client
+    throws marked `rotation`: `"renew"` when this account may share the calendar, `"wait"` when it can't
+    (`CalendarRotationRefusal`; `failureWords` says each). A `rotation` reason is marked from the calendars already
+    read here (read again only when unknown); a `conflict` reads the calendars again and is marked only if one now
+    waits. Reading, deleting and restoring go on;
+  - `calendarPersonalEnsure({ metadata }): Calendar`: the account's default ("Personal") calendar, made with
+    `metadata` on the first visit and returned as it is afterwards; made only once even when two tabs or devices ask
+    at the same time (the one refused with `default-exists` reads the list again and returns the default). Any other
+    refusal is thrown; a TypeError when the default folder isn't a calendar;
+  - `calendarSharerRead(calendar): CalendarSharer` (`{ identifier, fingerprint }`): who invited this account to a
+    calendar, for `CalendarInvitationDialog`. Each `Calendar` carries folder-client's `inviter`
+    `{ signingPublicKey, fingerprint, memberId? }`, the signer of this account's own key wrap, already
+    signature-checked; the member is found by `memberId`, or by `signingPublicKey` when it is missing, and the
+    fingerprint is always the inviter's (a member with Share may invite, not only the owner). A TypeError when no
+    member holds the inviter's key;
+  - `eventUnverifiedRead(): { id, folderId }[]`: the events the last `eventList` found failing their check (signed by
+    no member's key, or a ciphertext that doesn't open; deleted ones left out). They are never shown and never close
+    their calendar; an event a member wrote before their account was deleted still opens (their public keys stay with
+    the calendar as an anonymous former member).
+  - `eventList({ from, to, folderIds? }): CalendarEventItem[]` (events touching the range, from every accepted
+    calendar unless told, trash left out; expand them with `listOccurrences`; a `folderIds` entry that isn't one of
+    the account's calendars, like another product's folder, is refused with a TypeError), `eventRead(eventId)`,
+    `eventCreate(folderId, content, schedule): id`, `eventWrite(eventId, content, schedule)`,
+    `eventMove(eventId, folderId)`, `eventDelete(eventId)`, `eventRestore(eventId)`;
+  - `icsImport(folderId, text): { created, duplicates, skipped }` (events whose UID is already in the folder are
+    counted, not imported again; `skipped` is ics-parse's, with its `IcsSkipReason` identifiers), `icsExport(folderId): string` (PRODID `productId`, the calendar's name; a folder that isn't a calendar is refused).
+    Only folders whose decrypted metadata is calendar-shaped (`calendarMetadataSchema`) count as calendars, owned or
+    pending: a second line of defense beside each product's own folder server and schema.
+- `type CalendarEventItem = { id; folderId; content: EventContent; schedule: EventSchedule; deleted }`.
+
+```ts
+const calendar = createCalendarClient({ folderClient, productId: "-//Example//Calendar//EN" });
+const personal = await calendar.calendarPersonalEnsure({
+  metadata: { name: "Personal", color: "#3366ff", description: "" },
+});
+const work = await calendar.calendarCreate({ name: "Work", color: "#3366ff", description: "" });
+await calendar.eventCreate(work, content, schedule);
+const occurrences = listOccurrences(
+  (await calendar.eventList({ from, to })).map((event) => ({
+    eventId: event.id,
+    folderId: event.folderId,
+    title: event.content.title,
+    color,
+    schedule: event.schedule,
+  })),
+  { from, to, timeZone },
+);
+```
+
+### Server pieces (any schema)
+
+They sit beside [`@sharadox/encrypted-folder-web-library`](https://github.com/Sharadox/encrypted-folder-web-library)'s
+tables, in the product's schema (`calendar`). Every row references `item (id) on delete cascade`, has a UUIDv7 id
+and the audit columns (the actor is the `<schema>.actor` setting, as the folder library sets it).
+
+| Table                        | Columns                                                                               |
+| ---------------------------- | ------------------------------------------------------------------------------------- |
+| `event_time`                 | `item_id` (unique), `starts_at`, `ends_at`, `time_zone` (all-day: dates at 00:00 UTC) |
+| `event_all_day`              | `item_id` (unique): presence                                                          |
+| `event_recurrence`           | `item_id` (unique), `rule`                                                            |
+| `event_recurrence_end`       | `item_id` (unique), `ends_at`: the last occurrence's end; absent: forever             |
+| `event_recurrence_exclusion` | `item_id`, `excluded_at` (unique pair)                                                |
+| `event_reminder`             | `item_id`, `offset_seconds` (unique pair)                                             |
+| `event_reminder_sent`        | `event_reminder_id`, `occurrence_starts_at` (unique pair)                             |
+| `event_reminder_delivery`    | `event_reminder_id`, `occurrence_starts_at`, `account_id` (unique): who got it        |
+
+Migration `0003-event-reminder-channel` adds the channels (presence tables, `createTypeTable`):
+
+| Table                                                                                                      | Columns                                                                                                                                                                                            |
+| ---------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `event_reminder_contact`, `event_reminder_application`, `event_reminder_device`                            | `event_reminder_id` (unique): the reminder goes by that channel; at least one per reminder, checked at commit; reminders made before got `contact`                                                 |
+| `event_reminder_default_contact`, `event_reminder_default_application`, `event_reminder_default_device`    | `account_id` (unique, `accountTable`): the account's default for new reminders; none: Contact Communication only                                                                                   |
+| `event_reminder_delivery_contact`, `event_reminder_delivery_application`, `event_reminder_delivery_device` | `event_reminder_delivery_id` (unique): the channel that delivery was made by; at least one per delivery; deliveries made before got `contact`                                                      |
+| `device_subscription`                                                                                      | `account_id`, `endpoint_ciphertext`, `endpoint_index` (unique blind index), `p256dh_ciphertext`, `auth_ciphertext`, `label_ciphertext`: a device's Web Push subscription, Encrypted on Our Servers |
+
+#### `event-migration`, `event-migrate`
+
+- `createEventMigrations({ schema, actorTable?, accountTable? }): Migration[]`, `EVENT_MIGRATION_TABLE` (`event_migration`),
+  `EVENT_TABLES`.
+- `migrateEvent(database, { schema, actorTable?, accountTable? }): string[]`: run after the folder library's `migrateFolder`.
+
+#### `calendar-readable`
+
+- `calendarReadable: FolderReadableHook`: give it as `FolderContext.readable`. `check` is `isEventSchedule`; `write`
+  replaces the item's schedule rows inside the item's transaction (reminders that stay keep their sent records);
+  `read` gives the schedules back for item reads.
+
+#### `event-schedule-store`
+
+- `writeEventSchedule(database, itemId, schedule)`, `readEventSchedules(database, itemIds): Map<itemId, EventSchedule>`.
+- `readEventRange(database, { folderIds, from, to }): { itemId, folderId, schedule }[]`: the events that may touch
+  the range (a superset, for `listOccurrences`), trash left out. The site checks membership of the folders first.
+
+#### `reminder-due`, `reminder-sent`, `reminder-delivery`
+
+- `listDueReminders(database, { from, to, limit? }): DueReminder[]`: each reminder due in [`from`, `to`) not yet
+  marked sent: `{ eventReminderId, itemId, folderId, occurrenceStartsAt, remindAt, offsetSeconds, timeZone, allDay, accountIds, members }`
+  (the folder's accepted member accounts), so a site can send "You have an event at 14:00" without the title. No
+  email is sent here: that's the site's job.
+- `markReminderSent(database, { eventReminderId, occurrenceStartsAt }): boolean`: true when this call marked it;
+  mark first and send only on true.
+- `markReminderDelivered(database, { eventReminderId, occurrenceStartsAt, accountId }): boolean` and
+  `listReminderDeliveries(database, { eventReminderId, occurrenceStartsAt }): Set<accountId>`: record each member
+  once their message is accepted, and skip those already done, so a retry after a failure part way through the
+  members sends only to those still waiting. The rows go with the item and with the account (`accountTable`,
+  `account.account` by default).
+
+#### `reminder-channel`, `reminder-default`
+
+Each member chooses how a reminder reaches them, by any mix of three channels (`ReminderChannel`): `contact`, Contact
+Communication (an email to their Contacts, the only way before channels); `application`, Application Communication
+(the account system's Communications, in the bell); `device`, Device Notification (Web Push to the devices they
+allowed). A member who chose nothing for a reminder gets their own default, else Contact Communication. Channels are
+Not Encrypted: the server reads them to send.
+
+- `REMINDER_CHANNELS` (`["contact", "application", "device"]`, the order they're always listed in) and
+  `checkReminderChannels(channels): ReminderChannel[]` (each known, once, in that order; throws for none at all).
+- `setReminderChannels(database, { itemId, offsetSeconds, accountId, channels }): boolean` (false: no such
+  reminder; an empty choice throws) and `clearReminderChannels(database, { itemId, offsetSeconds, accountId }):
+boolean` (back to the default). The site checks the caller is that member first.
+- `readReminderChannels(database, { itemIds, accountId }): Map<itemId, { offsetSeconds, channels, own }[]>`: the
+  member's effective channels, `own` when they chose them.
+- `readMemberReminderChannels(database, { eventReminderIds, accountIds }): Map<eventReminderId, Map<accountId, channels>>`:
+  every member's effective channels at once.
+- `setReminderDefault(database, accountId, channels)` and `readReminderDefault(database, accountId): ReminderChannel[]`
+  (`["contact"]` until the account chooses); `readDefaultsByAccount(database, accountIds)` for many.
+- `listDueReminders` gives `members: { accountId, channels }[]` (in `accountIds`' order); `markReminderDelivered`
+  and `listReminderDeliveries` take a `channel` (`contact` when left out, so today's calls still work), so a retry
+  never repeats a channel for a member.
+- Building blocks: `writeChannelRows`, `inTransaction`.
+
+#### `device-subscription`
+
+Each takes `{ keyring, schema? }` (field-encryption-web-library's `FieldKeyring`; `calendar` by default): the
+endpoint, keys and label are Encrypted on Our Servers, in the columns `deviceSubscriptionColumns(schema)` names
+(`<schema>.device_subscription.endpoint`, `.p256dh`, `.auth`, `.label`).
+
+- `addDeviceSubscription(database, context, { accountId, endpoint, p256dh, auth, label }): string` (the id): an https
+  endpoint, `p256dh` and `auth` base64url as `PushSubscription.toJSON()` gives them, a label of 1 to 100 characters.
+  The same endpoint again updates its row (and moves it to the account that gave it last). A refusal names the
+  fields, never the values.
+- `listDeviceSubscriptions(database, context, accountId): { id, label, createdAt }[]`, oldest first: never the keys.
+- `readDevicePushSubscriptions(database, context, accountId): { id, endpoint, p256dh, auth }[]`: for a Web Push
+  sender, server only.
+- `deleteDeviceSubscription(database, { accountId, id }): boolean` (only the account's own) and
+  `deleteDeviceSubscriptionByEndpoint(database, context, endpoint): boolean` (for a push answer of 404 or 410).
+
+#### `event-database`, `test-event-database`
+
+- `EventDatabase`: the tables above (and the folder tables read) for Kysely.
+- `createTestEventDatabase({ schema? })`: PGlite with the folder and event tables, and helpers (`createFolder`,
+  `addMember`, `addAccessMember`, `createItem`, `trashItem`, `setActor`) for tests. Needs `@electric-sql/pglite`.
+
+### Interface pieces
+
+The interface pieces are React 19 client components built on `@sharadox/interface-web-library` (buttons, dialogs,
+fields, selects, tabs…) and dressed by its `InterfaceTheme` (`--interface-*` custom properties); each ships its own
+CSS module, its defaults in `:where()` so a passed `className` wins. Notifications need the interface's
+`ToastProvider` around them.
+
+Generic and unbranded: they take data as properties and call back; the application joins them to the calendar's
+logic and its folder client. Every word is in `calendar-words` (American English and European Portuguese), chosen by
+`locale` (`"en"` or `"pt"`).
+
+#### Data they draw
+
+- The views take the core's **`Occurrence`** (`occurrence/type`) `{ eventId, folderId, start, end, allDay, recurring,
+title, color }`, as `listOccurrences` answers it: one time an event happens, recurrences already expanded. Timed:
+  instants (ISO 8601 with `Z`); all day: dates (`yyyy-mm-dd`), the end not included. `color` is any CSS color.
+- **`occurrence-layout`** places them. Functions: `occurrenceKey(occurrence)`,
+  `allDayOnDay(occurrences, date)`, `occurrencesOnDay(occurrences, date, timeZone)` (all-day first, then by start),
+  `daySegments(occurrences, date, timeZone)` → `DaySegment[]` (minutes of the day, lanes for overlaps, cut at
+  midnight), `instantAt(date, minutes, timeZone)`.
+- **`calendar-period`** type `CalendarView` (`"month" | "week" | "day" | "agenda"`), `AGENDA_DAYS` (30),
+  `periodDays(view, date, weekStart)`, `periodMove(view, date, direction)`, `periodTitle(view, date, intlLocale,
+weekStart)`.
+- **`failure-words`** `failureWords(error)`: the words for a change that failed. A thrown error carrying the account
+  system's `refusal` (end-to-end-encryption-web-library 0.4's `FolderApiError`: `prohibition`, `authorization`,
+  `authentication`, `closed`) gets its own words (`CALENDAR_WORDS.common.refused`), anything else "That didn't work".
+  A 409 marked `rotation` by the calendar client (`renew` or `wait`) gets `CALENDAR_WORDS.rotation.refused`'s.
+  Every dialog uses it for a change callback that rejects: a site rejects with the error to have it said.
+- **`calendar-words`** `CALENDAR_WORDS`, `say(text, locale)`, `intlLocale(locale)` (`en-US`, `pt-PT`); types
+  `CalendarLocale`, `CalendarText`.
+- **Encryption badges**: every field that holds the person's data carries interface-web-library's
+  `EncryptionBadge` (compact, beside the field): `end-to-end` for an event's title, place, notes and guests and for a
+  calendar's name, color and description; `none` with its reason for an event's times, time zone, repeat rule,
+  reminders and calendar. Their words are interface-web-library's `ENCRYPTION_BADGE_WORDS` in the reader's language,
+  or the caller's (`encryptionWords`). (Until interface-web-library 0.7.0 is released, this library pins its development build
+  `0.7.0-development.131` and icon-web-library `0.10.0-development.99`.)
+
+#### Views
+
+- **`calendar-toolbar`** `CalendarToolbar({ locale, view, date, today, weekStart?, onViewChange, onDateChange,
+onCreate?, views?, className? })`: Today, Previous, Next, the period's name as the heading (read aloud as it
+  changes), the Month, Week, Day and Agenda tabs, and Create Event when `onCreate` is given. Words: Today, Previous,
+  Next, View, Month, Week, Day, Agenda, Create Event.
+- **`month-view`** `MonthView({ locale, timeZone, date, today, weekStart?, occurrences, maximumShown?, onDaySelect?,
+onOccurrenceSelect?, onDateChange?, className? })`: six weeks from `weekStart` (Monday unless told), each day's
+  occurrences as chips in their calendar's color (all day filled, timed with their time, "Repeats" read aloud),
+  then "+N More" (`maximumShown`, 3); today marked. An ARIA grid: the arrows, Home, End, Page Up and Page Down move
+  over the days, Enter or Space (or a press) chooses one (`onDaySelect`); leaving the month calls `onDateChange`.
+  Below 560 px of its width, smaller chips without times.
+- **`time-grid-view`** `TimeGridView({ locale, timeZone, days, today, now?, occurrences, onOccurrenceSelect?,
+onCreate?, minuteStep?, scrollHour?, className? })`, **`week-view`** `WeekView({ date, weekStart?, … })` and
+  **`day-view`** `DayView({ date, … })`: an hour grid scrolling on its own (both ways: on a phone the week scrolls
+  sideways, the hours and headings staying in place), opened at `scrollHour` (7); an all-day row; overlapping
+  occurrences side by side; the current time's line across today (kept up to date every minute unless `now` is
+  given). A drag on empty time (snapped to `minuteStep`, 15), or a press (an hour), calls `onCreate({ start, end,
+allDay: false })` with instants; a press on a day's all-day row `onCreate({ start, end, allDay: true })` with
+  dates. By keyboard (with `onCreate`), each day's hours are slots, one in the tab order (today's, else the first
+  day's, at `scrollHour`; roving focus, like the month grid): the arrows move between hours and days, Home and End go
+  to the day's first and last hour, Enter or Space create an hour there; each slot's name says so ("Monday, July 5,
+  2027, 9 AM. Press Enter or Space to create an hour-long event."). Words: All Day, All-Day Events, Now, Repeats,
+  and the slots' names.
+- **`agenda-view`** `AgendaView({ locale, timeZone, date, today, days?, occurrences, onOccurrenceSelect?,
+className? })`: the coming days (30) with something on them, grouped by day, each occurrence with its time or All
+  Day and its color; today marked; "No Events Coming" when empty. Words: Coming Events, No Events Coming (and its
+  sentence), Today, All Day, Repeats.
+
+#### The event editor
+
+- **`event-editor`** `EventEditor({ open, locale, event, existing, recurring?, calendars, timeZones?, today?,
+weekStart?, onSave, onDelete?, onClose, readOnly?, notice?, renderReminder?, encryptionWords? })`: a dialog with Title, Place, Notes and Guests (badge
+  `end-to-end`), All Day, Starts, Ends, Time Zone and Repeat (badge `none`, with "Event times stay readable so we can
+  send your reminders."), Reminders (`none`, with its own reason: "Reminder emails show only the time, never the
+  event."), and Calendar (`none`: "The server knows which calendar an event is in, never the
+  calendar's name."). `event` is an `EventDraft` `{ title, place, notes, guests:
+{ name, email }[], allDay, start, end, timeZone, rule, reminders, folderId }` (the `EventContent` and
+  `EventSchedule` shapes, plus the calendar); the editor gives one back to `onSave(draft, scope)`, which answers true
+  once saved (false keeps the editor open as typed). Errors show as soon as a value is wrong (an end before the
+  start, a missing date or time, a Custom weekly rule without days, a guest's email that isn't one or is already
+  listed); Save and Delete show a spinner, then a notification. `readOnly` shows the event without letting it change (every field, Save and Delete disabled; Cancel closes), with `notice` (a node, such as `CalendarRotationNotice`) above it. `renderReminder(offsetSeconds, index)` shows a node under each reminder row, for existing and new reminders alike (Sharadox Calendar's per-reminder channels); nothing unless given. For an existing repeating event (`recurring`), Save
+  and Delete first ask This Event or All Events (`scope` `"this"` or `"all"`, null otherwise). Each opening starts
+  again from `event`.
+- **`repeat-rule`** `repeatRule(choice, startDate)` → an RRULE value or null; `repeatChoice(rule, startDate)` → the
+  Repeat field's `RepeatChoice` (`preset`: `none`, `daily`, `weekly` (on the start's day), `monthly`, `yearly`,
+  `weekdays`, `custom` with `interval`, `frequency` and `days`, or `kept`: a rule the field can't show, such as one
+  with COUNT or UNTIL from an import, saved back unchanged); `weekdayCode(date)`, `REPEAT_WEEKDAYS`.
+- **`reminder-offset`** `REMINDER_OFFSETS` (seconds: at the start, 5, 10, 15, 30 minutes, 1 and 2 hours, 1 and 2
+  days, a week), `reminderText(seconds, locale)`, `nextReminder(used)`.
+- **`time-zone-select`** `TimeZoneSelect({ locale, label, value, onChange, timeZones?, at?, disabled?, className?
+})`: the interface's own select of time zones with their offsets, under a search field narrowing them as a name is
+  typed; the chosen zone always stays offered. By keyboard: Enter in the search takes the first zone found (never
+  sending the form around it), Escape empties it (and stops there, so the editor stays open), and the select moves
+  with the arrows, Home, End and a letter, and chooses with Enter. (interface-web-library's `Select` can't be searched
+  itself, hence the field above it.)
+
+#### Calendars, sharing, import and the locked state
+
+- **`calendar-list`** `CalendarList({ locale, calendars, onVisibleChange, onAdd, onRename, onColor, onShare,
+onExport, onDelete, onAccept?, className? })`: the side panel, a card "Calendars" with Add Calendar; each
+  `CalendarListItem` `{ id, name, color, visible, shared?, pending?, sharer?, canShare?, canDelete? }` with a box drawn like
+  the interface's checkboxes, filled in its color, that shows or hides its events at once (`onVisibleChange(id,
+visible)` answering false flips it back, with a notification), its state (Shared, Invitation Pending) and a menu of
+  what this account may do: Rename, Color, Share (with `canShare`), Export, Delete (with `canDelete`), Accept
+  Invitation (pending, with `onAccept`), which opens `CalendarInvitationDialog` with the item's `sharer` (null or
+  left out: it waits for it); its Accept calls `onAccept(id)`, answering true once accepted.
+- **`calendar-invitation-dialog`** `CalendarInvitationDialog({ open, locale, calendarName, sharer, onAccept, onClose
+})`: before accepting a shared calendar, who shared it (`CalendarSharer` `{ identifier, name?, fingerprint }`: their
+  Name and Identifier) and their fingerprint (8 groups of 4, with a copy button), with "Compare it with the
+  fingerprint … reads you from their Account Settings. If it differs, don't accept…"; Cancel and Accept (a spinner,
+  then "Invitation accepted." or the failure). While `sharer` is null its place shows a skeleton and Accept can't be
+  pressed. Where the sharer comes from: the calendar client's `calendarSharerRead(calendar)`, which finds the member
+  who invited this account (the calendar's `inviter`, from the signer of this account's own key to it) and gives the
+  inviter's fingerprint. That may be any member with Share, not only the owner, so never show the owner instead; add
+  the Name, if any, from the application's own accounts.
+- **`calendar-form-dialog`** `CalendarFormDialog({ open, locale, mode, value?, onSave, onClose, encryptionWords? })`:
+  Add Calendar or Edit Calendar: Name (required, said at once), Color (swatches read aloud by name, `CALENDAR_COLORS`;
+  a color an import brought is kept as "Its Own Color") and Description, each with its `end-to-end` badge;
+  `onSave(details)` answers true once saved. Type `CalendarDetails` `{ name, color, description }`.
+- **`calendar-color`** `CALENDAR_COLORS` (blue, green, red, orange, purple, teal, pink, gray: each 4.5 to 1 with white
+  words) and `colorName(value, locale)`.
+- **`calendar-delete-dialog`** `CalendarDeleteDialog({ open, locale, name, onDelete, onClose })`: asks first, saying
+  every event goes with the calendar for everyone it is shared with.
+- **`calendar-share-dialog`** `CalendarShareDialog({ open, locale, calendarName, members, canShare, onFind, onShare,
+onMemberSet, onMemberRemove, onClose })`: Find an Account by Identifier (never by email): `onFind(identifier)`
+  gives a `ShareAccount` `{ identifier, name?, fingerprint }` or null ("No account has that Identifier."); its
+  fingerprint to compare, the permissions (Read always on; Write, Delete, Share), the warning "They'll be able to
+  read everything in this calendar." and Share (`onShare(account, permissions)`). Then Members: each `CalendarMember`
+  `{ id, identifier, name?, fingerprint, owner, pending, you?, permissions }` with its fingerprint, Owner, You and
+  Invitation Pending, its permissions changed at once (`onMemberSet`, back if refused) and Remove, which first
+  explains the key's rotation, then takes the member away at once (`onMemberRemove`, back if refused). Without
+  `canShare`, only the members show, read-only.
+- **`fingerprint-text`** `FingerprintText({ locale, fingerprint, label, className? })`: a fingerprint's 8 groups of
+  4, laid out to compare, with a copy button.
+- **`calendar-import-dialog`** `CalendarImportDialog({ open, locale, calendars, defaultCalendarId?, onImport, onClose
+})`: choose an .ics file (checked at once), pick the calendar, Import (`onImport(file, calendarId)` answering an
+  `ImportSummary` `{ imported, skipped: { reason, line }[] }`, ics-parse's, or null), then the summary: imported, and
+  each skipped event's line and reason, every `IcsSkipReason` translated (never shown raw).
+- **`calendar-rotation-notice`** `CalendarRotationNotice({ locale, calendar: { name, color }, onRenew?, className? })`:
+  the card a calendar shows while it waits for a new key (`Calendar.rotation`). With `onRenew` (for a member who may
+  share: `calendarRotate`, then the calendars read again) it says "Someone Left This Folder" with Renew Key, a
+  spinner on the button while it runs and a notification of the result (a refusal said by `failureWords`); without
+  it, "Waiting for a New Key" (reads go on; the site disables every write to that calendar, and gives the
+  `EventEditor` `readOnly` with this card as its `notice`).
+- **`event-unverified-notice`** `EventUnverifiedNotice({ locale, calendar: { name, color }, count, className? })`: the
+  card for a calendar's events that failed their check (signed by no member's key, or a ciphertext that doesn't open),
+  "1 Event Can't Be Verified" / "N Events Can't Be Verified", never anything about them; the calendar client's
+  `eventUnverifiedRead()` gives them (`{ id, folderId }[]`, from the last `eventList`), so the rest of the calendar opens.
+- **`calendar-locked`** `CalendarLocked({ locale, onPasskeyUnlock?, onRecoveryPhraseUse, pending?, className? })`:
+  "Your Data Is Locked", why, and the two ways to open it (Unlock With a Passkey, Use Your Recovery Phrase), passed
+  in: the unlock itself is the encryption library's.
+
+## Install
+
+```sh
+pnpm add @sharadox/calendar-web-library
+```
+
+## API
+
+Each export in a line: its signature and the first sentence of its JSDoc. Its properties, examples and the rest of its words: https://sharadox.com/en/documentation/calendar-web-library.
+
+### `@sharadox/calendar-web-library/agenda-view`
+
+- `AgendaView(properties: AgendaViewProperties): Element`: The coming days as a list, grouped by day (only the days with something on them), each occurrence with its time (or All Day), its calendar's color and its title; today marked.
+- `interface AgendaViewProperties`
+
+### `@sharadox/calendar-web-library/calendar-client`
+
+- `createCalendarClient(properties: CalendarClientOptions): CalendarClient`: The calendar client, built on end-to-end-encryption-web-library's folder client, so a browser, Node, an agent or later a phone app all use the same code: calendars are Folders (their metadata `{ name, color, description }`, end-to-end encrypted); events are items whose content (`EventContent`) the folder client encrypts and whose schedule (`EventSchedule`) goes beside it as `readable`, so the server can send reminders.
+- `type CalendarFolderClient = Pick<FolderClient, "folderList" | "folderCreate" | "folderRename" | "folderDelete" | "folderRotate" | "itemList" | "itemRead" | "itemCreate" | "itemWrite" | "it…`: What the calendar client needs of end-to-end-encryption-web-library's folder client: its folder and item actions, with the `readable` pass-through (an item's schedule, sent in plain text on create and write, handed back on reads).
+- `type CalendarClientOptions = unknown`: What `createCalendarClient` takes: the folder client (a browser's, Node's, an agent's, later a phone's), the PRODID its ICS exports carry, the zone for an import's floating times (the platform's unless told), and the page size for reading items (100).
+- `type Calendar = Omit<Folder, "metadata"> & { metadata: CalendarMetadata }`: A calendar: a Folder whose metadata is a calendar's, with `default` (true only on the caller's own default calendar) and its `inviter` (folder-client's `FolderInviter` `{ signingPublicKey, fingerprint, memberId?
+- `type CalendarRotationRefusal = "renew" | "wait"`: How a write refused during a key rotation is marked (`rotation` on the thrown `FolderApiError`): `renew` when this account may share the calendar (it can give the key: `calendarRotate`), `wait` when it can't.
+- `type CalendarCreateOptions = unknown`: What `calendarCreate` takes besides the metadata: whether the calendar is the account's default.
+- `type CalendarEventItem = unknown`: An event: its item's id and folder, its decrypted content, its readable schedule, whether it is in the trash.
+- `type IcsImportResult = unknown`: What an ICS import did: the events it made, how many it found already in the calendar by UID, and what `parseIcs` skipped, each with its `IcsSkipReason` identifier (`duplicate` for a UID repeated in the file).
+- `type CalendarClient = unknown`: The calendar client: calendars and events over the folder API, encrypted and checked inside.
+
+### `@sharadox/calendar-web-library/calendar-color`
+
+- `CALENDAR_COLORS: readonly CalendarColor[]`: The colors offered for a calendar, each dark enough for white words on it (4.5 to 1).
+- `colorName(value: string, locale: CalendarLocale): string`: A calendar color's name, read aloud by its swatch: one of those offered, or "Its Own Color" (one an import brought).
+- `type CalendarColorKey = "blue" | "green" | "red" | "orange" | "purple" | "teal" | "pink" | "gray"`: The colors offered for a calendar.
+- `interface CalendarColor`: One color offered: its key (its words) and its CSS value.
+
+### `@sharadox/calendar-web-library/calendar-delete-dialog`
+
+- `CalendarDeleteDialog(properties: CalendarDeleteDialogProperties): Element`: Asks before a calendar is deleted, saying that its events go with it for everyone it is shared with; Delete shows a spinner, then a notification.
+- `interface CalendarDeleteDialogProperties`
+
+### `@sharadox/calendar-web-library/calendar-form-dialog`
+
+- `CalendarFormDialog(properties: CalendarFormDialogProperties): Element`: Add Calendar or Edit Calendar, in a dialog: its Name (required), its Color (swatches, read aloud by name) and its Description, all end-to-end encrypted (the folder's metadata), each with its encryption badge.
+- `interface CalendarDetails`: A calendar's own details: its folder's metadata, end-to-end encrypted.
+- `interface CalendarFormDialogProperties`
+
+### `@sharadox/calendar-web-library/calendar-import-dialog`
+
+- `CalendarImportDialog(properties: CalendarImportDialogProperties): Element`: Importing a calendar file: choose an .ics file (checked at once), pick the calendar it goes into, Import (a spinner, then a notification), then the summary: how many events were imported, and those skipped with their line and why (each `IcsSkipReason` translated, never shown raw).
+- `interface ImportSkip`: An event the import left out: why (ics-parse's and calendar-client's `IcsSkipReason` identifier, translated here), and the file's line its VEVENT began on.
+- `interface ImportSummary`: What an import did.
+- `interface CalendarImportDialogProperties`
+
+### `@sharadox/calendar-web-library/calendar-invitation-dialog`
+
+- `CalendarInvitationDialog(properties: CalendarInvitationDialogProperties): Element`: Accepting a shared calendar, end to end: who shared it (their Name and Identifier) and their fingerprint (8 groups of 4, with a copy button), with a sentence asking the person to compare it with the one the sharer reads them before accepting; then Cancel and Accept (a spinner, then a notification).
+- `type CalendarSharer = ShareAccount`: Who shared a calendar with this account: their Identifier, their Name when they show one, and their fingerprint (end-to-end-encryption-web-library's `fingerprint`: 8 groups of 4).
+- `interface CalendarInvitationDialogProperties`
+
+### `@sharadox/calendar-web-library/calendar-list`
+
+- `CalendarList(properties: CalendarListProperties): Element`: The calendars' side panel: each calendar with its color, a box (drawn like the interface's checkboxes, filled in the calendar's color) that shows or hides its events at once and flips back if the change fails, its state (Shared, Invitation Pending), and a menu of what this account may do (Rename, Color, Share, Export, Delete, or Accept Invitation, which first shows who shared the calendar and their fingerprint to compare); Add Calendar before the list.
+- `interface CalendarListItem`: A calendar in the side panel.
+- `interface CalendarListProperties`
+
+### `@sharadox/calendar-web-library/calendar-locked`
+
+- `CalendarLocked(properties: CalendarLockedProperties): Element`: What the calendar shows while its data is locked on this device (signed in without a passkey that opens it): "Your Data Is Locked", why, and the two ways to open it, passed in (the unlock itself is the encryption library's).
+- `interface CalendarLockedProperties`
+
+### `@sharadox/calendar-web-library/calendar-metadata`
+
+- `calendarMetadataSchema: z.ZodType<CalendarMetadata>`: Checks a calendar's decrypted metadata (`CalendarMetadata`): a name and a color (any CSS color the interface understands), and a description that may be empty.
+- `type CalendarMetadata = unknown`: A calendar's metadata: its Folder's metadata, end-to-end encrypted.
+
+### `@sharadox/calendar-web-library/calendar-period`
+
+- `AGENDA_DAYS: 30`: How many days the agenda lists, and how far Previous and Next move it.
+- `periodDays(view: CalendarView, date: string, weekStart: number): string[]`: The days a view covers around a date: the day; its week from `weekStart` (0 Sunday, 1 Monday…); every day of the month's weeks, whole; or the agenda's coming days from it.
+- `periodMove(view: CalendarView, date: string, direction: number): string`: The date Previous (`-1`) or Next (`1`) moves to: a day, a week, a month (the same day, or the month's last) or the agenda's length.
+- `periodTitle(view: CalendarView, date: string, locale: string, weekStart: number): string`: The period's name, as the toolbar's heading shows it, in the reader's language (`Intl`): "July 2027", "Wednesday, July 7, 2027", "July 5 – 11, 2027".
+- `type CalendarView = "month" | "week" | "day" | "agenda"`: What the calendar shows: a month, a week, a day, or the coming days as a list.
+
+### `@sharadox/calendar-web-library/calendar-readable`
+
+- `calendarReadable: FolderReadableHook`: The calendar's FolderContext `readable` hook for encrypted-folder-web-library: an item's readable part is its event's `EventSchedule` (checked with `isEventSchedule`, a rule included), stored in the event tables (`writeEventSchedule`, inside the item's own transaction) and read back with `readEventSchedules`.
+
+### `@sharadox/calendar-web-library/calendar-rotation-notice`
+
+- `CalendarRotationNotice(properties: CalendarRotationNoticeProperties): Element`: The card a calendar shows while it waits for a new key (the folder's `rotation`: a member's account or Access was deleted, so nothing may be added under the key they had).
+- `interface CalendarRotationNoticeProperties`
+
+### `@sharadox/calendar-web-library/calendar-share-dialog`
+
+- `CalendarShareDialog(properties: CalendarShareDialogProperties): Element`: Sharing a calendar, end to end: find an account by its Identifier (never by email), compare its fingerprint (8 groups of 4) with the one its owner reads out, choose what it may do (Read always; Write, Delete, Share), with the warning that it will read everything in the calendar.
+- `interface SharePermissions`: What a member may do besides reading (reading is holding the key: always).
+- `interface ShareAccount`: An account found by its Identifier, to share with.
+- `interface CalendarMember extends ShareAccount`: Someone who can open the calendar.
+- `interface CalendarShareDialogProperties`
+
+### `@sharadox/calendar-web-library/calendar-toolbar`
+
+- `CalendarToolbar(properties: CalendarToolbarProperties): Element`: The calendar's toolbar: Today, Previous and Next, the period's name as the heading (read aloud as it changes), the Month, Week, Day and Agenda switch, and Create Event when the application can create.
+- `interface CalendarToolbarProperties`
+
+### `@sharadox/calendar-web-library/calendar-words`
+
+- `CALENDAR_WORDS: { common; toolbar; month; time; agenda; protection; editor; list; … 9 more }`: Every word of the calendar's screens, in American English and European Portuguese: Title Case for titles, labels and buttons (Portuguese with its small words in lowercase), sentences for the rest.
+- `say(text: CalendarText, locale: CalendarLocale): string`: A text in the reader's language.
+- `intlLocale(locale: CalendarLocale): string`: The language tag dates and times are written in (`Intl`): American English, European Portuguese.
+- `type CalendarLocale = "en" | "pt"`: The languages the calendar's screens speak.
+- `type CalendarText = Record<CalendarLocale, string>`: One text in every language of the screens.
+- `type CalendarCountText = Record<CalendarLocale, (count: number) => string>`: A text that takes a value ("3 More"), in every language.
+
+### `@sharadox/calendar-web-library/counter`
+
+- `Counter(properties: CounterProperties): Element`: An example client component with a CSS module: restyle it through `className`.
+- `interface CounterProperties`
+
+### `@sharadox/calendar-web-library/day-view`
+
+- `DayView(properties: DayViewProperties): Element`: One day on the hour grid (see `TimeGridView`).
+- `interface DayViewProperties extends Omit<TimeGridViewProperties, "days">`
+
+### `@sharadox/calendar-web-library/device-subscription`
+
+- `deviceSubscriptionColumns(schema: string): DeviceSubscriptionColumns`: Where each of a device's encrypted values is stored, `<schema>.device_subscription.<column>`: the column a ciphertext opens in (field-encryption-web-library).
+- `addDeviceSubscription(database: Kysely<EventDatabase>, context: DeviceSubscriptionContext, subscription: DeviceSubscriptionInput): Promise<string>`: Adds a device an account allowed to show its reminders (Device Notification): its Web Push subscription and label, each Encrypted on Our Servers, the endpoint kept unique by its blind index.
+- `listDeviceSubscriptions(database: Kysely<EventDatabase>, properties: DeviceSubscriptionContext, accountId: string): Promise<DeviceSubscriptionSummary[]>`: An account's devices, oldest first, as its person sees them: the id and the label (opened), never the endpoint or the keys.
+- `readDevicePushSubscriptions(database: Kysely<EventDatabase>, properties: DeviceSubscriptionContext, accountId: string): Promise<DevicePushSubscription[]>`: An account's devices with what a Web Push sender needs (the endpoint and keys, opened), oldest first.
+- `deleteDeviceSubscription(database: Kysely<EventDatabase>, properties: { accountId: string; id: string }): Promise<boolean>`: Deletes one of an account's devices by its id (the person removed it).
+- `deleteDeviceSubscriptionByEndpoint(database: Kysely<EventDatabase>, context: DeviceSubscriptionContext, endpoint: string): Promise<boolean>`: Deletes the device with this endpoint, whoever's it is: for a push service's answer that the subscription is gone (404 or 410).
+- `type DeviceSubscriptionContext = unknown`: The keys the device columns are encrypted with, and the schema they live in (`calendar` unless told).
+- `type DeviceSubscriptionInput = unknown`: A browser's Web Push subscription (`PushSubscription.toJSON()`: its `endpoint` and `keys.p256dh`, `keys.auth`), the account it reaches, and the device's label the person reads ("Firefox on Linux").
+- `type DeviceSubscriptionSummary = unknown`: A device as its person sees it in a list: never its endpoint or keys.
+- `type DevicePushSubscription = unknown`: What a Web Push sender needs for one device (server only, never shown).
+- `type DeviceSubscriptionColumns = Record<"endpoint" | "p256dh" | "auth" | "label", FieldColumn>`: The field-encryption columns (`<schema>.device_subscription.<column>`) of the device's encrypted values.
+
+### `@sharadox/calendar-web-library/event-content`
+
+- `EVENT_CONTENT_VERSION: 1`: The version of `EventContent` this library writes.
+- `eventContentSchema: z.ZodType<EventContent>`: Checks an event's decrypted content (`EventContent`): every part present, strings possibly empty.
+- `type EventGuest = unknown`: A guest of an event: either string may be empty, never absent.
+- `type EventContent = unknown`: What an event says, end-to-end encrypted as its item's content: every string may be empty (`""`, `[]`), never absent.
+
+### `@sharadox/calendar-web-library/event-database`
+
+- `interface EventDatabase`: The calendar's readable tables (from `createEventMigrations`), and the folder tables it reads (from encrypted-folder-web-library), as Kysely sees them in the product's schema, first in the search path.
+
+### `@sharadox/calendar-web-library/event-editor`
+
+- `EventEditor(properties: EventEditorProperties): Element`: The event editor, in a dialog: Title, Place, Notes and Guests (end-to-end encrypted); All Day, Starts, Ends, Time Zone, Repeat and Reminders (readable, so reminders can be sent: marked Not Encrypted with that reason, Reminders with its own: reminder emails show only the time); and its Calendar.
+- `interface EventGuest`: A guest of an event.
+- `interface EventDraft`: What the editor edits and gives back: the event's content (title, place, notes, guests: end-to-end encrypted) and its schedule (readable, for reminders), and its calendar.
+- `interface EventEditorCalendar`: A calendar the event can go in.
+- `type EventEditScope = "this" | "all"`: For a repeating event: this occurrence only, or every one.
+- `interface EventEditorProperties`
+
+### `@sharadox/calendar-web-library/event-migrate`
+
+- `migrateEvent(database: Kysely<Schema>, options: EventMigrationOptions): Promise<string[]>`: Brings the events' readable tables up to date in a product's schema, after encrypted-folder-web-library's `migrateFolder`: forward only, in one transaction behind a lock, refusing an edited or removed migration, recorded in `<schema>.event_migration`.
+
+### `@sharadox/calendar-web-library/event-migration`
+
+- `EVENT_MIGRATION_TABLE: "event_migration"`: The table that records which event migrations a schema has applied, in that schema.
+- `EVENT_TABLES: readonly ["event_time", "event_all_day", "event_recurrence", "event_recurrence_end", "event_recurrence_exclusion", "event_reminder", "event_reminder_sent", "eve…`: Every table the event migrations make (besides the migration records), for backups and checks.
+- `createEventMigrations(properties: EventMigrationOptions): Migration[]`: calendar-web-library's migrations, forward only, for `migrate` (or `migrateEvent`, which runs them in the right schema): the events' readable tables in `schema`, beside encrypted-folder-web-library's tables (run its migrations first: these reference its `item`), each row going with its item, the audit columns referencing `actorTable` (`account.application_account`), the reminders' deliveries, default channels and devices referencing `accountTable` (`account.account`), with the actor setting `<schema>.actor` as the folder library sets it.
+- `interface EventMigrationOptions`: Where the calendar's readable tables go, and whose actions the audit columns record.
+
+### `@sharadox/calendar-web-library/event-schedule`
+
+- `isInstant(text: string): boolean`: Whether a text is a UTC instant as schedules write it (`2027-01-04T10:00:00Z`, milliseconds allowed) and a real one.
+- `isAllDayDate(text: string): boolean`: Whether a text is a plain date (`YYYY-MM-DD`) and a real one, as all-day schedules write their days.
+- `isTimeZone(timeZone: string): boolean`: Whether `timeZone` is an IANA time zone this runtime knows.
+- `eventScheduleSchema: z.ZodType<EventSchedule>`: Checks an event's readable schedule (`EventSchedule`): times in the form its kind needs (instants or dates), an end not before its start (an all-day end at least a day later), a known time zone, a rule without its `RRULE:` prefix, exclusions in the start's form (at most 1 000), and at most 20 distinct whole-second reminders within a year of the start.
+- `type EventSchedule = unknown`: When an event happens: the readable part of an event, stored beside its encrypted content so the server can send reminders ("Not Encrypted").
+
+### `@sharadox/calendar-web-library/event-schedule-check`
+
+- `checkEventSchedule(value: unknown): EventSchedule`: Checks an event's schedule fully: its shape (`eventScheduleSchema`) and its rule's grammar (`parseRecurrence`), giving it back typed.
+- `isEventSchedule(value: unknown): boolean`: Whether a value is a schedule `checkEventSchedule` takes.
+
+### `@sharadox/calendar-web-library/event-schedule-store`
+
+- `writeEventSchedule(database: Kysely<EventDatabase>, itemId: string, schedule: EventSchedule): Promise<void>`: Replaces an item's schedule rows with `schedule` (already checked): its time, all-day presence, rule, recurrence end and exclusions; its reminders are matched (offsets gone are deleted with their sent records and members' channels, new ones added, the rest kept with theirs so a reminder already sent isn't sent again).
+- `readEventSchedules(database: Kysely<EventDatabase>, itemIds: string[]): Promise<Map<string, EventSchedule>>`: The schedules of the given items, by item id (items without one left out): what the folder API hands back beside each item's ciphertext, as `readable`.
+- `readEventRange(database: Kysely<EventDatabase>, properties: EventRangeOptions): Promise<StoredEventSchedule[]>`: The events of `folderIds` that may have an occurrence touching [`from`, `to`), not in the trash, with their schedules, sorted by first start: a superset (all-day events are taken a day wider; a repeating one whenever its recurrence spans the range), to expand exactly with `listOccurrences`.
+- `type StoredEventSchedule = unknown`: An event's schedule as the server holds it, with its item and folder.
+- `type EventRangeOptions = unknown`: Which events to read: those of `folderIds` that may have an occurrence touching [`from`, `to`) (UTC instants).
+
+### `@sharadox/calendar-web-library/event-unverified-notice`
+
+- `EventUnverifiedNotice(properties: EventUnverifiedNoticeProperties): Element`: The card a calendar shows for its events that failed their check (end-to-end-encryption-web-library's `UnverifiedItem`: signed by no member's key, or a ciphertext that doesn't open): how many "Can't Be Verified", never anything about them, while the rest of the calendar opens as usual.
+- `interface EventUnverifiedNoticeProperties`
+
+### `@sharadox/calendar-web-library/failure-words`
+
+- `failureWords(error: unknown): CalendarText`: The words for a change that failed: the account system's refusal when the error carries one (the folder client's `FolderApiError` `refusal`, from end-to-end-encryption-web-library 0.4: `prohibition`, a Ban, which keeps every read; `authorization`, an Access without that Authorization; `authentication`, a sign-in to confirm again; `closed`, not open yet); a write refused (409) while its calendar waits for a new key, as the calendar client marks it (`rotation`: `renew` for a member who may share, `wait` for one who can't); else the generic "That didn't work".
+
+### `@sharadox/calendar-web-library/fingerprint-text`
+
+- `FingerprintText(properties: FingerprintTextProperties): Element`: An account's fingerprint, its 8 groups of 4 laid out to read aloud and compare (4 a row, 2 rows on a phone's width), with a copy button.
+- `interface FingerprintTextProperties`
+
+### `@sharadox/calendar-web-library/ics-duration`
+
+- `parseIcsDuration(text: string): number | null`: Reads an ICS duration (`PT15M`, `-P1D`, `P2W`, `-P0DT0H30M0S`) as signed seconds, or null when it isn't one.
+- `formatIcsDuration(seconds: number): string`: Writes signed seconds as the shortest ICS duration.
+
+### `@sharadox/calendar-web-library/ics-format`
+
+- `formatIcs(events: IcsFormatEvent[], properties: IcsFormatOptions): string`: Writes events as an ICS file (RFC 5545): a VCALENDAR with the caller's PRODID, each event a VEVENT with its UID (the content's, else its id), DTSTAMP, SUMMARY, DESCRIPTION, LOCATION, ATTENDEE for each guest, and its schedule: an all-day event in dates (`VALUE=DATE`); a timed one in its own zone's wall time (TZID, with a VTIMEZONE of the zone's offset changes over the years it covers: ten more for a repeating event), so it repeats right across the clocks changing and keeps its zone (the zone most events use is the calendar's `X-WR-TIMEZONE`, which all-day events read back), with RRULE (UNTIL in UTC) and EXDATE; each reminder a DISPLAY VALARM.
+- `type IcsFormatEvent = IcsEvent & { id?: string }`: An event to write: what `parseIcs` reads, with an id to use as its UID when its content has none.
+- `type IcsFormatOptions = unknown`: How to write the calendar: its `productId` (PRODID, the caller's: `-//Example//Calendar//EN`), an optional `name` (X-WR-CALNAME), and the DTSTAMP instant (now unless given).
+
+### `@sharadox/calendar-web-library/ics-line`
+
+- `readIcsLines(text: string): IcsLine[]`: Reads an ICS file's content lines: unfolds continued lines (a line break followed by a space or a tab), takes CRLF or LF, skips empty lines, and gives each line's name and parameters (upper case; quotes removed), its raw value and the line number it began on.
+- `unescapeIcsText(value: string): string`: Reads an ICS TEXT value: `\n` (or `\N`) is a line break, `\\`, `\;`, `\,` and any other escaped character itself.
+- `escapeIcsText(text: string): string`: Writes a text as an ICS TEXT value, escaping backslashes, semicolons, commas and line breaks.
+- `foldIcsLine(line: string): string`: Folds a content line to at most 75 octets a line (RFC 5545), each continuation starting with a space, never cutting a character in two.
+- `type IcsLine = unknown`: One unfolded content line of an ICS file: its name and parameters upper case, its raw value, where it began.
+
+### `@sharadox/calendar-web-library/ics-parse`
+
+- `ICS_SKIP_REASONS: readonly IcsSkipReason[]`: Every reason an event can be skipped for, in the order `IcsSkipReason` documents them, for an interface to translate them all.
+- `parseIcs(text: string, properties: IcsParseOptions): IcsParseResult`: Reads an ICS file (RFC 5545), as Google Calendar, Proton Calendar and others export them, into events: lines unfolded and unescaped; DTSTART with DTEND, DURATION or neither; dates (all-day), UTC, zoned (IANA TZID, Windows names through `resolveTimeZone`) and floating times (in the file's `X-WR-TIMEZONE`, or `timeZone`); RRULE; EXDATE; RECURRENCE-ID overrides, which become events of their own (their `uid` is `<UID>/<original start>`) while their original occurrence is excluded from the repeating event; DISPLAY and EMAIL alarms with a relative or absolute TRIGGER as reminders; SUMMARY, DESCRIPTION, LOCATION; ORGANIZER and ATTENDEE as guests; UID.
+- `type IcsEvent = unknown`: An event read from (or written to) an ICS file: its encrypted content and its readable schedule.
+- `type IcsSkipReason = "unterminated" | "cancelled" | "missing-start" | "unknown-time-zone" | "unsupported-rule" | "duplicate" | "invalid"`: Why `parseIcs` (or calendar-client's `icsImport`) left an event out, as a fixed identifier an interface translates (`ICS_SKIP_REASONS` lists them): `unterminated` its END:VEVENT is missing; `cancelled` its STATUS is CANCELLED; `missing-start` it has no DTSTART; `unknown-time-zone` its TZID names no zone known; `unsupported-rule` its RRULE can't be read or expanded (an HOURLY rule, a part not supported); `duplicate` an event with the same UID (and the same RECURRENCE-ID) came before it; `invalid` anything else it can't read (a date, a duration, an end before its start).
+- `type IcsSkip = unknown`: Something `parseIcs` left out: why (an identifier), and the line its VEVENT began on.
+- `type IcsParseResult = unknown`: What `parseIcs` read.
+- `type IcsParseOptions = unknown`: The zone for floating times and UTC events, unless the file names one (`X-WR-TIMEZONE`).
+
+### `@sharadox/calendar-web-library/month-view`
+
+- `MonthView(properties: MonthViewProperties): Element`: A month as a grid of six weeks from the chosen weekday: each day lists its occurrences as chips in their calendar's color (all-day ones filled, timed ones with their time), then "+N More"; today is marked.
+- `interface MonthViewProperties`
+
+### `@sharadox/calendar-web-library/occurrence`
+
+- `occurrenceSchema: z.ZodType<Occurrence>`: Checks an occurrence (`Occurrence`): its times in the form its kind needs, its end not before its start.
+- `type Occurrence = unknown`: One time an event happens, as the calendar's views draw it: already expanded from its schedule, the title decrypted, the calendar's color.
+
+### `@sharadox/calendar-web-library/occurrence-layout`
+
+- `occurrenceKey(occurrence: Occurrence): string`: The key of one occurrence among all those drawn: its event and its start, so a repeating event's occurrences stay apart.
+- `allDayOnDay(occurrences: readonly Occurrence[], iso: string): Occurrence[]`: The all-day occurrences that cover a day (the end date not included), the earliest first, then by title.
+- `occurrencesOnDay(occurrences: readonly Occurrence[], iso: string, timeZone: string): Occurrence[]`: Every occurrence on a day, as a month cell or an agenda lists them: the all-day ones first, then the timed ones by start (on the time zone's wall clock).
+- `daySegments(occurrences: readonly Occurrence[], iso: string, timeZone: string): DaySegment[]`: A day's timed occurrences placed on its hours: minutes from midnight (cut at the day's edges, 20 minutes at least) and lanes, those that overlap side by side, each cluster of overlaps sharing its lane count.
+- `instantAt(iso: string, minutes: number, timeZone: string): string`: The instant a wall clock in the time zone shows `minutes` after midnight on a day (1440: the next midnight), as ISO 8601 with `Z`.
+- `interface DaySegment`: A timed occurrence's piece on one day: minutes from that day's midnight, and its lane among those it overlaps.
+
+### `@sharadox/calendar-web-library/occurrence-list`
+
+- `listOccurrences(events: CalendarEvent[], properties: OccurrenceListOptions): Occurrence[]`: Every occurrence of the events in [`from`, `to`), sorted by start (an all-day event starts at the beginning of its day in the viewer's `timeZone`; ties by event id), at most `limit` of them, the earliest kept.
+- `type CalendarEvent = unknown`: An event as `listOccurrences` takes it: its ids, its decrypted title, its calendar's color and its schedule.
+- `type OccurrenceListOptions = unknown`: The range to list, [`from`, `to`) in UTC instants, the viewer's `timeZone` (which places all-day events on the viewer's own days), and the most occurrences to answer (10 000 unless told).
+
+### `@sharadox/calendar-web-library/recurrence-end`
+
+- `findRecurrenceEnd(schedule: EventSchedule): string | null`: When an event's last occurrence ends, in the schedule's own form, for range queries: its end when it doesn't repeat, its last occurrence's (exclusions left out) when its rule has COUNT or UNTIL, null when it repeats forever (or until more than a hundred years after its start).
+
+### `@sharadox/calendar-web-library/recurrence-error`
+
+- `class RecurrenceError extends Error`: A recurrence rule this library can't read or doesn't support, with the reason in plain words.
+
+### `@sharadox/calendar-web-library/recurrence-expand`
+
+- `OCCURRENCE_LIMIT: 10000`: The most occurrences one expansion gives unless told.
+- `expandRecurrence(schedule: EventSchedule, properties: RecurrenceExpandOptions): ScheduleOccurrence[]`: The occurrences of an event's schedule that touch [`from`, `to`), in order: its rule expanded in the event's own time zone and wall time (so 09:00 stays 09:00 when the clocks change; a time the clocks skip moves forward by the jump, a time they repeat is its first), the start always the first occurrence, COUNT and UNTIL applied before the exclusions are left out, each occurrence as long as the first.
+- `type RecurrenceExpandOptions = unknown`: Which occurrences to expand: those touching [`from`, `to`), both in the schedule's own form (UTC instants for a timed event, dates for an all-day one); either left out means unbounded.
+- `type ScheduleOccurrence = unknown`: One occurrence of a schedule: its start and end, in the schedule's own form.
+
+### `@sharadox/calendar-web-library/recurrence-format`
+
+- `formatRecurrence(rule: RecurrenceRule): string`: Writes a recurrence rule as an RRULE value (without `RRULE:`), its parts in one canonical order (FREQ, INTERVAL, COUNT or UNTIL, BYMONTH, BYMONTHDAY, BYDAY, BYSETPOS, WKST), defaults (INTERVAL=1, WKST=MO) left out.
+
+### `@sharadox/calendar-web-library/recurrence-parse`
+
+- `WEEKDAYS: readonly Weekday[]`: The weekdays in RFC 5545's order, Monday first.
+- `COUNT_MAXIMUM: 10000`: The most occurrences a rule's COUNT may ask for.
+- `parseRecurrence(text: string): RecurrenceRule`: Reads an RFC 5545 RRULE value (without `RRULE:`), refusing with a `RecurrenceError` anything this library doesn't expand: FREQ DAILY, WEEKLY, MONTHLY and YEARLY, with INTERVAL, COUNT (at most 10 000) or UNTIL, BYDAY (ordinals in MONTHLY and YEARLY rules), BYMONTHDAY (negatives count from the month's end; not in WEEKLY rules), BYMONTH, BYSETPOS (with another BY part) and WKST.
+- `type Weekday = "MO" | "TU" | "WE" | "TH" | "FR" | "SA" | "SU"`: A weekday as RFC 5545 writes it.
+- `type RecurrenceDay = unknown`: One BYDAY value: a weekday, with its ordinal (`2MO`: the second Monday; `-1FR`: the last Friday) or none.
+- `type RecurrenceUntil = unknown`: A rule's UNTIL: a UTC instant (`…Z`), a floating date and time (read in the event's time zone), or a date.
+- `type RecurrenceRule = unknown`: An RFC 5545 recurrence rule, read.
+
+### `@sharadox/calendar-web-library/reminder-channel`
+
+- `REMINDER_CHANNELS: readonly ReminderChannel[]`: The channels, in the order they are always listed.
+- `checkReminderChannels(channels: readonly ReminderChannel[]): ReminderChannel[]`: A choice of channels as stored: each known, once, in `REMINDER_CHANNELS`' order.
+- `inTransaction(database: Kysely<EventDatabase>, work: (transaction: Kysely<EventDatabase>) => Promise<Result>): Promise<Result>`: Runs `work` in the caller's transaction, or in a new one, so several statements land together.
+- `writeChannelRows(database: Kysely<EventDatabase>, properties: { prefix: string; key: Record<string, string>; channels: readonly ReminderChannel[] }): Promise<void>`: Inserts the chosen rows and deletes the others among a thing's channel tables (`<prefix>_<channel>`), each row keyed by `key`'s columns (no channels: every row deleted).
+- `readDefaultsByAccount(database: Kysely<EventDatabase>, accountIds: string[]): Promise<Map<string, ReminderChannel[]>>`: The default channels of the given accounts (`setReminderDefault`), by account id: Contact Communication for one that chose none.
+- `setReminderChannels(database: Kysely<EventDatabase>, properties: ReminderChannelSetOptions): Promise<boolean>`: Sets how one of an event's reminders reaches one member from now on: any mix of the three channels, at least one (`checkReminderChannels`); the other members keep theirs.
+- `clearReminderChannels(database: Kysely<EventDatabase>, properties: ReminderMemberOptions): Promise<boolean>`: Forgets one member's own choice for a reminder, so it reaches them by their default again.
+- `readMemberReminderChannels(database: Kysely<EventDatabase>, properties: MemberReminderChannelOptions): Promise<Map<string, Map<string, ReminderChannel[]>>>`: Each member's effective channels for many reminders at once: their own choice, else their default, else Contact Communication.
+- `readReminderChannels(database: Kysely<EventDatabase>, properties: ReminderChannelReadOptions): Promise<Map<string, ReminderChannelSet[]>>`: The reminders of the given events with the channels each reaches one member by, by item id (events without reminders left out), smallest offset first: `own` when the member chose them, else their default.
+- `type ReminderChannel = "contact" | "application" | "device"`: How a reminder reaches a member: `contact`, Contact Communication (an email to their Contacts); `application`, Application Communication (the account system's Communications, shown in the bell); `device`, Device Notification (Web Push to the devices they allowed).
+- `type ReminderChannelSet = unknown`: One of an event's reminders (seconds before each occurrence's start) and the channels it reaches one member by: their own choice (`own`), or else their default (`setReminderDefault`; Contact Communication until they choose).
+- `type ReminderMemberOptions = unknown`: Which reminder (the event's item and its offset) and whose choice (the member's account).
+- `type ReminderChannelSetOptions = ReminderMemberOptions & { channels: readonly ReminderChannel[] }`: Which reminder and member, and the channels it reaches them by from now on (at least one).
+- `type ReminderChannelReadOptions = unknown`: Which members' channels to read, for which events.
+- `type MemberReminderChannelOptions = unknown`: Many reminders and members at once (`event_reminder` ids, account ids), for the queue.
+
+### `@sharadox/calendar-web-library/reminder-default`
+
+- `setReminderDefault(database: Kysely<EventDatabase>, accountId: string, channels: readonly ReminderChannel[]): Promise<void>`: Sets an account's default channels (Calendar's settings): how every reminder it made no choice for reaches it, any mix of the three, at least one (`checkReminderChannels`).
+- `readReminderDefault(database: Kysely<EventDatabase>, accountId: string): Promise<ReminderChannel[]>`: An account's default channels, in `REMINDER_CHANNELS`' order: Contact Communication only until it chooses (`setReminderDefault`).
+
+### `@sharadox/calendar-web-library/reminder-delivery`
+
+- `markReminderDelivered(database: Kysely<EventDatabase>, properties: ReminderDelivery): Promise<boolean>`: Records that one member got a reminder for one occurrence by one channel (`contact` unless told), once the channel accepted it for them.
+- `listReminderDeliveries(database: Kysely<EventDatabase>, properties: ReminderOccurrence): Promise<Set<string>>`: The account ids that already got a reminder for one occurrence by one channel (`contact` unless told: `markReminderDelivered`).
+- `interface ReminderOccurrence`: One reminder for one occurrence, by one channel (`contact` unless told: the only one before channels).
+- `interface ReminderDelivery extends ReminderOccurrence`: One member's delivery of a reminder for one occurrence, by one channel.
+
+### `@sharadox/calendar-web-library/reminder-due`
+
+- `listDueReminders(database: Kysely<EventDatabase>, properties: DueReminderOptions): Promise<DueReminder[]>`: Every reminder due in [`from`, `to`) that hasn't been marked sent, earliest first, at most `limit`: each occurrence of each event (recurrences expanded in the event's own zone, exclusions left out, events in the trash skipped) whose start minus the reminder's offset falls in the window, with the folder's accepted member accounts (not invitations, not former members, not artificial-intelligence Accesses), each with the channels it reaches them by (`readMemberReminderChannels`: their own choice, else their default, else Contact Communication).
+- `type DueReminder = unknown`: A reminder to send now: which event (item) and calendar (folder), the occurrence it is for (its start, a UTC instant; an all-day event's day starts at midnight in its zone), when it was due, its offset, the event's zone and whether it is all day (to word "at 14:00"), the accounts to tell (the folder's accepted members), and each of them with the channels to tell them by (`members`, in the same order: their own choice, else their default, else Contact Communication; at least one, in `REMINDER_CHANNELS`' order).
+- `type DueReminderOptions = unknown`: The window to look in: reminders due in [`from`, `to`) (UTC instants), at most `limit` (1 000 unless told).
+
+### `@sharadox/calendar-web-library/reminder-offset`
+
+- `REMINDER_OFFSETS: readonly number[]`: The reminders offered, in seconds before the start: at the start, minutes, hours, days, a week.
+- `reminderText(seconds: number, locale: CalendarLocale): string`: A reminder's words: "At the Start", "10 Minutes Before", "1 Hour Before", "2 Days Before", "1 Week Before" (the largest unit that divides it).
+- `nextReminder(used: readonly number[]): number`: The reminder Add Reminder adds: 10 minutes before, else the first offered one not used yet, else a week more than the longest.
+
+### `@sharadox/calendar-web-library/reminder-sent`
+
+- `markReminderSent(database: Kysely<EventDatabase>, properties: { eventReminderId: string; occurrenceStartsAt: string }): Promise<boolean>`: Marks a reminder sent for one occurrence, so `listDueReminders` doesn't give it again.
+
+### `@sharadox/calendar-web-library/repeat-rule`
+
+- `REPEAT_WEEKDAYS: readonly RepeatWeekday[]`: The days of the week as RFC 5545 writes them, Monday first.
+- `weekdayCode(date: string): RepeatWeekday`: A date's day of the week, as RFC 5545 writes it.
+- `repeatRule(choice: RepeatChoice, startDate: string): string | null`: The RRULE value (without "RRULE:") the Repeat field's choice makes for an event starting on `startDate`, or null when it doesn't repeat.
+- `repeatChoice(rule: string | null, startDate: string): RepeatChoice`: What the Repeat field shows for a stored rule: its preset, Custom with its interval and days, or the rule kept as it was when the field can't show it (a COUNT, an UNTIL, "the first Monday"…), so saving never changes it unasked.
+- `type RepeatPreset = "none" | "daily" | "weekly" | "monthly" | "yearly" | "weekdays" | "custom" | "kept"`: The Repeat field's choices: the presets, Custom, or a rule kept as it was imported (one the field can't show).
+- `type RepeatFrequency = "DAILY" | "WEEKLY" | "MONTHLY" | "YEARLY"`: How often a custom rule repeats (RFC 5545 `FREQ`).
+- `type RepeatWeekday = "MO" | "TU" | "WE" | "TH" | "FR" | "SA" | "SU"`: A day of the week, as RFC 5545 writes it.
+- `interface RepeatChoice`: What the Repeat field holds.
+
+### `@sharadox/calendar-web-library/temporal`
+
+- `chooseTemporal(scope: { Temporal?: unknown }): typeof Temporal`: The platform's own `Temporal` when `scope` has one, otherwise `temporal-polyfill`'s.
+- `Temporal: typeof Temporal`: `Temporal`, native where the platform has it (Node 26, current browsers), `temporal-polyfill` elsewhere: the dates, times and time zones every calendar module computes with.
+- `other Temporal`: Temporal's types (the polyfill's, which the native one matches), beside the value.
+
+### `@sharadox/calendar-web-library/test-event-database`
+
+- `createTestEventDatabase(properties?: { schema?: string }): Promise<TestEventDatabase>`: A Postgres in memory (PGlite) with encrypted-folder-web-library's tables and the events' tables migrated into `schema` (`calendar` unless told), and helpers to make folders, members and items directly, for tests of the calendar's server pieces (and a site's) without the folder API.
+- `interface TestEventDatabase`: A migrated calendar database in memory (folders and events), with helpers to make what a test needs.
+
+### `@sharadox/calendar-web-library/time-grid-view`
+
+- `TimeGridView(properties: TimeGridViewProperties): Element`: Days side by side on an hour grid that scrolls on its own (opened at the working hours): a row of all-day occurrences above, timed ones on their hours (those that overlap side by side), and the current time's line across today.
+- `interface CreateRange`: What a drag (or a press) on empty time asks to create: instants for a timed event, dates for an all-day one.
+- `interface TimeGridViewProperties`
+
+### `@sharadox/calendar-web-library/time-zone-resolve`
+
+- `WINDOWS_TIME_ZONES: Readonly<Record<string, string>>`: The Windows time zone names Outlook and Exchange write as TZID, with the IANA zone each stands for (the most common ones; CLDR's mapping).
+- `resolveTimeZone(tzid: string): string | null`: The IANA time zone an ICS TZID names: an IANA name as it is, a Windows name through `WINDOWS_TIME_ZONES`, a path-like TZID (`/freeassociation.sourceforge.net/Tzfile/Europe/Lisbon`) by its last two parts; null otherwise.
+
+### `@sharadox/calendar-web-library/time-zone-select`
+
+- `TimeZoneSelect(properties: TimeZoneSelectProperties): Element`: The time zone field: the interface's own select of time zones (each with its offset from GMT at that moment), and a search field above it that narrows them as a name is typed ("lisbon", "new york").
+- `interface TimeZoneSelectProperties`
+
+### `@sharadox/calendar-web-library/week-view`
+
+- `WeekView(properties: WeekViewProperties): Element`: A week on the hour grid, from the chosen weekday (see `TimeGridView`).
+- `interface WeekViewProperties extends Omit<TimeGridViewProperties, "days">`
