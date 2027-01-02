@@ -2,6 +2,10 @@
 
 What changed in each version of `@sharadox/calendar-web-library`, newest first.
 
+## 0.8.1
+
+Documentation from its JSDoc: documentation.json, llms.txt and a short README, written by documentation-generate; a shorter agent guide.
+
 ## 0.8.0
 
 An event that fails its check never closes its calendar: it is left out of eventList and given by eventUnverifiedRead, shown by the new EventUnverifiedNotice as "N Events Can't Be Verified". Events of a member whose account was deleted still open (end-to-end-encryption-web-library 0.6, encrypted-folder-web-library 0.8); a sharer whose account was deleted can't be named.
